@@ -52,6 +52,7 @@
             font-size: 1.2rem;
             background: linear-gradient(90deg, #38bdf8, #818cf8);
             -webkit-background-clip: text;
+            background-clip: text;
             -webkit-text-fill-color: transparent;
             font-weight: 800;
         }
@@ -928,11 +929,11 @@
                         <button class="btn-secondary" style="background:#0284c7;" onclick="createAndCopyInviteUrl()">🔗 対戦URLを発行してコピー</button>
                     </div>
                     <input type="text" id="p2p-invite-url" class="p2p-url-input" readonly placeholder="ここに招待URLが表示されます">
-                    <div style="font-size:.78rem; color:var(--text-muted); margin-top:4px;">URLを相手に送ってください。相手が接続すると自動で対戦準備が完了します。</div>
+                    <div style="font-size:.78rem; color:var(--text-muted); margin-top:4px;">5桁のルームコードを含むURLを相手に送ってください。相手が接続すると自動で対戦準備が完了します。</div>
                 </div>
                 <div class="p2p-box" id="p2p-guest-box">
                     <h3>② ゲスト（参加する側）</h3>
-                    <div style="font-size:.78rem; color:var(--text-muted); margin-bottom:6px;">ホストから届いたURLを貼り付けると、自動で接続を開始します。</div>
+                    <div style="font-size:.78rem; color:var(--text-muted); margin-bottom:6px;">ホストから届いた招待URL（room=5桁の数字）を貼り付けると、自動で接続を開始します。</div>
                     <input type="text" id="p2p-invite-url-in" class="p2p-url-input" placeholder="ホストの招待URLを貼り付け..." oninput="handleInviteUrlInput(this.value)">
                     <div class="p2p-btn-row">
                         <button class="btn-secondary" style="background:#10b981; color:#020617;" onclick="connectGuestFromInput()">招待URLに接続</button>
@@ -1483,6 +1484,7 @@ let syncFrameCounter = 0;
 let hostSyncFrameCounter = 0;
 let inviteJoinTimer = null;
 let targetHostId = null;
+let currentRoomCode = null; // 招待URLに使う5桁コード
 let opponentRating = 1000;
 let currentP2PMatchId = null;
 let lastRatedMatchId = null;
@@ -1542,15 +1544,21 @@ function getBasePageUrl() {
     return window.location.href.split('#')[0].split('?')[0];
 }
 
-function createPeerClient() {
+function createPeerClient(requestedId = null) {
     if (typeof Peer === 'undefined') {
         showToast('通信ライブラリを読み込めません。ネット接続を確認してください');
         throw new Error('PeerJS library missing');
     }
-    return new Peer(undefined, {
+    const options = {
         debug: 1,
         config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
-    });
+    };
+    // ホストはPeerJS側のID自体を5桁に指定し、URLのroom値と一致させる。
+    return requestedId ? new Peer(String(requestedId), options) : new Peer(undefined, options);
+}
+
+function generateFiveDigitRoomCode() {
+    return String(Math.floor(10000 + Math.random() * 90000));
 }
 
 function setBattleMode(mode) {
@@ -1655,6 +1663,7 @@ function disconnectP2P() {
     if (peerClient) { try { peerClient.destroy(); } catch (e) {} peerClient = null; }
     p2pRole = null;
     targetHostId = null;
+    currentRoomCode = null;
     remoteSkills = null;
     remoteKeys = {};
     opponentRating = DEFAULT_RATING;
@@ -1705,22 +1714,44 @@ function sendP2P(obj) {
     }
 }
 
-// ホスト：招待URLを発行。ゲストへの返送用URLは不要。
+// ホスト：5桁のルームコードをURLパラメーターにして招待URLを発行。
 function createAndCopyInviteUrl() {
     disconnectP2P();
     battleMode = 'P2P';
     p2pRole = 'HOST';
-    try { peerClient = createPeerClient(); } catch (e) { return; }
-    peerClient.on('open', id => {
-        const inviteUrl = `${getBasePageUrl()}#room=${encodeURIComponent(id)}`;
+    startHostPeerWithFiveDigitCode(0);
+    updateP2PStatusUI();
+}
+
+function startHostPeerWithFiveDigitCode(attempt) {
+    const roomCode = generateFiveDigitRoomCode();
+    currentRoomCode = roomCode;
+    try {
+        peerClient = createPeerClient(roomCode);
+    } catch (e) {
+        peerClient = null;
+        updateP2PStatusUI();
+        return;
+    }
+
+    peerClient.on('open', () => {
+        // roomパラメーターは常に5桁の数字。
+        const inviteUrl = `${getBasePageUrl()}#room=${roomCode}`;
         document.getElementById('p2p-invite-url').value = inviteUrl;
         updateP2PStatusUI();
-        copyInputValue('p2p-invite-url', '招待URLを発行しました。相手に送ってください！');
+        copyInputValue('p2p-invite-url', `招待URLを発行しました（ルームコード：${roomCode}）。相手に送ってください！`);
     });
     peerClient.on('connection', conn => {
         setupDataChannel(conn);
     });
     peerClient.on('error', err => {
+        // 5桁IDが使用中なら別コードで再発行する。
+        if (err && err.type === 'unavailable-id' && attempt < 12) {
+            try { peerClient.destroy(); } catch (e) {}
+            peerClient = null;
+            startHostPeerWithFiveDigitCode(attempt + 1);
+            return;
+        }
         showToast(`接続エラー：${err && err.type ? err.type : 'PeerJS'}`);
         updateP2PStatusUI();
     });
@@ -1733,31 +1764,41 @@ function extractRoomId(input) {
     try {
         if (trimmed.includes('://') || trimmed.includes('#') || trimmed.includes('?')) {
             const url = new URL(trimmed, window.location.href);
-            const params = new URLSearchParams(url.hash.replace(/^#/, '') || url.search.replace(/^\?/, ''));
-            if (params.has('room')) return params.get('room');
+            const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
+            const queryParams = new URLSearchParams(url.search.replace(/^\?/, ''));
+            return hashParams.get('room') || queryParams.get('room');
         }
     } catch (e) {}
-    return trimmed;
+    return /^\d{5}$/.test(trimmed) ? trimmed : null;
+}
+
+function isValidRoomCode(roomCode) {
+    return /^\d{5}$/.test(String(roomCode || ''));
 }
 
 // 貼り付け入力を検知。入力途中の接続を避けるため短くデバウンスする。
 function handleInviteUrlInput(rawUrl) {
     if (inviteJoinTimer) clearTimeout(inviteJoinTimer);
     const roomId = extractRoomId(rawUrl);
-    if (!roomId || roomId.length < 5) return;
+    if (!isValidRoomCode(roomId)) return;
     inviteJoinTimer = setTimeout(() => connectToHost(roomId), 450);
 }
 
 function connectGuestFromInput() {
     const roomId = extractRoomId(document.getElementById('p2p-invite-url-in').value);
-    if (!roomId) {
-        showToast('ホストの招待URLを貼り付けてください');
+    if (!isValidRoomCode(roomId)) {
+        showToast('5桁の数字が含まれる招待URL、または5桁コードを貼り付けてください');
         return;
     }
     connectToHost(roomId);
 }
 
 function connectToHost(roomId) {
+    roomId = String(roomId || '').trim();
+    if (!isValidRoomCode(roomId)) {
+        showToast('招待URLのルームコードは5桁の数字である必要があります');
+        return;
+    }
     if (p2pRole === 'GUEST' && targetHostId === roomId && (peerClient || isP2PConnected())) return;
     if (inviteJoinTimer) { clearTimeout(inviteJoinTimer); inviteJoinTimer = null; }
     if (dataChannel) { try { dataChannel.close(); } catch (e) {} dataChannel = null; }
@@ -1804,16 +1845,15 @@ function copyInputValue(id, successMsg) {
 }
 
 function checkInitialUrlHash() {
-    const hash = window.location.hash;
-    if (!hash) return;
-    const params = new URLSearchParams(hash.slice(1));
-    if (params.has('room')) {
-        switchTab('battle');
-        setBattleMode('P2P');
-        const fullUrl = window.location.href;
-        document.getElementById('p2p-invite-url-in').value = fullUrl;
-        connectToHost(params.get('room'));
-    }
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const queryParams = new URLSearchParams(window.location.search.replace(/^\?/, ''));
+    const roomCode = hashParams.get('room') || queryParams.get('room');
+    if (!roomCode) return;
+    switchTab('battle');
+    setBattleMode('P2P');
+    document.getElementById('p2p-invite-url-in').value = window.location.href;
+    if (isValidRoomCode(roomCode)) connectToHost(roomCode);
+    else showToast('招待URLのルームコードが5桁ではありません');
 }
 
 function handleP2PMessage(msg) {
@@ -2025,6 +2065,7 @@ class Fighter {
         if (this.slowTimer > 0) this.slowTimer--;
 
         if (this.hitstun > 0) {
+            this.isBlocking = false;
             this.hitstun--;
             this.applyPhysics();
             return;
@@ -2372,7 +2413,9 @@ function applyHit(attacker, defender, sk, isUlt = false) {
     let blocked = false;
 
     if (defender.isBlocking) {
-        dmg = Math.round(dmg * 0.2);
+        // ガードは無敵ではなく、ダメージを80%軽減する。削りダメージは必ずHPに反映。
+        dmg = Math.max(1, Math.round(dmg * 0.2));
+        defender.hp = Math.max(0, defender.hp - dmg);
         blocked = true;
         defender.vx = attacker.facing * 6;
         addFloatingText(defender.x, defender.y - 10, `GUARD (-${dmg})`, "#38bdf8");
