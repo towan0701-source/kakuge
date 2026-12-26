@@ -1,0 +1,2399 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Custom Skill 2D Fighter - 技エディター＆格闘</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --panel-bg: #1e293b;
+            --accent: #38bdf8;
+            --accent-hover: #0284c7;
+            --p1-color: #3b82f6;
+            --p2-color: #ef4444;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: #334155;
+            --gold: #f59e0b;
+            --green: #10b981;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+        }
+
+        header {
+            width: 100%;
+            background: #020617;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+        }
+
+        header h1 {
+            font-size: 1.2rem;
+            background: linear-gradient(90deg, #38bdf8, #818cf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 800;
+        }
+
+        .mode-tabs {
+            display: flex;
+            gap: 8px;
+        }
+
+        .tab-btn {
+            background: var(--panel-bg);
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+
+        .tab-btn.active {
+            background: var(--accent);
+            color: #0f172a;
+            border-color: var(--accent);
+        }
+
+        /* メインコンテナ */
+        .container {
+            width: 100%;
+            max-width: 1000px;
+            padding: 16px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 画面切り替え */
+        .screen {
+            display: none;
+            width: 100%;
+        }
+        .screen.active {
+            display: block;
+        }
+
+        /* === スキルエディター画面 === */
+        .editor-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .editor-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: var(--panel-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 18px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+        }
+
+        .card h2 {
+            font-size: 1.1rem;
+            margin-bottom: 14px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .slot-selector {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .slot-btn {
+            flex: 1;
+            padding: 10px 6px;
+            background: #0f172a;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-main);
+            cursor: pointer;
+            text-align: center;
+            transition: 0.2s;
+        }
+
+        .slot-btn.active {
+            border-color: var(--accent);
+            background: rgba(56, 189, 248, 0.15);
+        }
+
+        .slot-btn.ultimate.active {
+            border-color: var(--gold);
+            background: rgba(245, 158, 11, 0.15);
+        }
+
+        .slot-btn .key-badge {
+            display: inline-block;
+            background: var(--accent);
+            color: #000;
+            font-weight: bold;
+            font-size: 0.75rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-bottom: 4px;
+        }
+
+        .slot-btn.ultimate .key-badge {
+            background: var(--gold);
+        }
+
+        .form-group {
+            margin-bottom: 14px;
+        }
+
+        .form-group label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+
+        .form-group label span.val {
+            color: var(--accent);
+            font-weight: bold;
+        }
+
+        input[type="text"], select, textarea {
+            width: 100%;
+            padding: 10px;
+            background: #0f172a;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text-main);
+            font-size: 0.95rem;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+
+        .color-picker-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        input[type="color"] {
+            width: 50px;
+            height: 36px;
+            border: none;
+            border-radius: 6px;
+            background: none;
+            cursor: pointer;
+        }
+
+        .cost-meter {
+            background: #0f172a;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 10px;
+            border: 1px solid var(--border);
+        }
+
+        .cost-bar-bg {
+            width: 100%;
+            height: 10px;
+            background: #334155;
+            border-radius: 5px;
+            overflow: hidden;
+            margin-top: 6px;
+        }
+
+        .cost-bar-fill {
+            height: 100%;
+            background: var(--accent);
+            transition: width 0.2s, background-color 0.2s;
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #38bdf8, #3b82f6);
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 12px;
+            box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3);
+            transition: transform 0.1s;
+        }
+
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+
+        .btn-secondary {
+            padding: 8px 14px;
+            background: #334155;
+            color: #fff;
+            border: 1px solid #475569;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .btn-secondary:hover {
+            background: #475569;
+        }
+
+        .preset-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 14px;
+        }
+
+        .preset-btn {
+            background: #0f172a;
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            cursor: pointer;
+        }
+
+        .preset-btn:hover {
+            border-color: var(--accent);
+            color: var(--text-main);
+        }
+
+        .preset-btn.ult-preset {
+            border-color: rgba(245, 158, 11, 0.5);
+            color: #fbbf24;
+        }
+
+        .preset-btn.ult-preset:hover {
+            border-color: var(--gold);
+            background: rgba(245, 158, 11, 0.15);
+        }
+
+        /* === 対戦画面 & P2Pパネル === */
+        .battle-mode-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            background: var(--panel-bg);
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            margin-bottom: 12px;
+            max-width: 900px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .mode-switch-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .mode-pill {
+            padding: 6px 14px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            background: #0f172a;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .mode-pill.active {
+            background: var(--accent);
+            color: #0f172a;
+            border-color: var(--accent);
+        }
+
+        .mode-pill.p2p.active {
+            background: var(--green);
+            color: #020617;
+            border-color: var(--green);
+        }
+
+        .p2p-status-badge {
+            font-size: 0.8rem;
+            padding: 4px 10px;
+            border-radius: 12px;
+            background: #0f172a;
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #64748b;
+        }
+        .status-dot.connected {
+            background: #10b981;
+            box-shadow: 0 0 8px #10b981;
+        }
+        .status-dot.waiting {
+            background: #f59e0b;
+        }
+
+        .p2p-panel {
+            display: none;
+            background: var(--panel-bg);
+            border: 1px solid var(--green);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            max-width: 900px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .p2p-panel.open {
+            display: block;
+        }
+
+        .p2p-steps {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 768px) {
+            .p2p-steps {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .p2p-box {
+            background: #0f172a;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+        }
+
+        .p2p-box h3 {
+            font-size: 0.95rem;
+            margin-bottom: 6px;
+            color: var(--accent);
+        }
+
+        .p2p-url-input {
+            font-family: monospace;
+            font-size: 0.78rem !important;
+            padding: 8px !important;
+            margin: 6px 0;
+            background: #020617 !important;
+        }
+
+        .p2p-btn-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .game-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            margin: 0 auto;
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 2px solid var(--border);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            aspect-ratio: 16 / 9;
+        }
+
+        /* オーバーレイUI（メッセージなど） */
+        #game-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            text-align: center;
+            padding: 20px;
+        }
+
+        #game-overlay.hidden {
+            display: none;
+        }
+
+        #overlay-title {
+            font-size: 2.3rem;
+            font-weight: 900;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px rgba(56, 189, 248, 0.8);
+        }
+
+        #overlay-sub {
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            margin-bottom: 20px;
+            max-width: 520px;
+            line-height: 1.5;
+        }
+
+        /* 操作ガイド＆スマホ用コントローラー */
+        .controls-info {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 12px;
+            background: var(--panel-bg);
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            max-width: 900px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .skill-legend {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: opacity 0.15s;
+        }
+
+        .legend-item.disabled {
+            opacity: 0.5;
+        }
+
+        .key-cap {
+            background: #0f172a;
+            border: 1px solid var(--border);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+            color: var(--accent);
+        }
+
+        /* タッチコントローラー（モバイル用） */
+        .touch-controls {
+            display: none;
+            width: 100%;
+            max-width: 900px;
+            justify-content: space-between;
+            margin-top: 10px;
+            gap: 10px;
+            touch-action: manipulation;
+        }
+
+        @media (max-width: 850px) {
+            .touch-controls {
+                display: flex;
+            }
+        }
+
+        .dpad {
+            display: grid;
+            grid-template-columns: repeat(3, 52px);
+            grid-template-rows: repeat(2, 52px);
+            gap: 6px;
+        }
+
+        .action-pad {
+            display: grid;
+            grid-template-columns: repeat(2, 64px);
+            grid-template-rows: repeat(2, 52px);
+            gap: 8px;
+        }
+
+        .t-btn {
+            background: rgba(30, 41, 59, 0.9);
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            color: white;
+            font-weight: bold;
+            font-size: 0.85rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: opacity 0.15s, background-color 0.1s;
+        }
+
+        .t-btn.disabled {
+            opacity: 0.5;
+        }
+
+        .t-btn:active {
+            background: var(--accent);
+            color: #000;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #10b981;
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            z-index: 100;
+        }
+        .toast.show {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>⚔️ CUSTOM SKILL FIGHTER</h1>
+    <div class="mode-tabs">
+        <button class="tab-btn active" id="tab-editor" onclick="switchTab('editor')">🛠️ 技エディター</button>
+        <button class="tab-btn" id="tab-battle" onclick="switchTab('battle')">🔥 2D格闘バトル</button>
+    </div>
+</header>
+
+<div class="container">
+    <!-- === 1. 技エディター画面 === -->
+    <div id="screen-editor" class="screen active">
+        <div class="editor-grid">
+            <!-- 左側：スキル編集フォーム -->
+            <div class="card">
+                <h2>
+                    <span>カスタムスキル作成</span>
+                    <span style="font-size:0.8rem; color:var(--text-muted)">通常3技＋必殺オリジナル1技</span>
+                </h2>
+
+                <div class="slot-selector">
+                    <button class="slot-btn active" onclick="selectSlot(0)" id="slot-btn-0">
+                        <div class="key-badge">J / 弱</div>
+                        <div id="slot-name-0" style="font-size:0.8rem; font-weight:bold;">波動弾</div>
+                    </button>
+                    <button class="slot-btn" onclick="selectSlot(1)" id="slot-btn-1">
+                        <div class="key-badge">K / 中</div>
+                        <div id="slot-name-1" style="font-size:0.8rem; font-weight:bold;">疾風突き</div>
+                    </button>
+                    <button class="slot-btn" onclick="selectSlot(2)" id="slot-btn-2">
+                        <div class="key-badge">L / 強</div>
+                        <div id="slot-name-2" style="font-size:0.8rem; font-weight:bold;">昇竜ブレイク</div>
+                    </button>
+                    <button class="slot-btn ultimate" onclick="selectSlot(3)" id="slot-btn-3">
+                        <div class="key-badge">U / 必殺</div>
+                        <div id="slot-name-3" style="font-size:0.8rem; font-weight:bold;">メテオストーム</div>
+                    </button>
+                </div>
+
+                <!-- プリセット読み込み -->
+                <div style="margin-bottom: 12px;">
+                    <div id="preset-label" style="font-size:0.75rem; color:var(--text-muted); margin-bottom:4px;">クイックプリセット（技タイプサンプル）:</div>
+                    <div class="preset-buttons" id="preset-container"></div>
+                </div>
+
+                <div class="form-group">
+                    <label>技の名前</label>
+                    <input type="text" id="skill-name" maxlength="14" oninput="updateCurrentSkill()">
+                </div>
+
+                <div class="form-group">
+                    <label id="type-select-label">技のタイプ（挙動）</label>
+                    <select id="skill-type" onchange="updateCurrentSkill()"></select>
+                </div>
+
+                <div class="form-group">
+                    <label>属性エフェクト</label>
+                    <select id="skill-element" onchange="updateCurrentSkill()">
+                        <option value="fire">🔥 炎熱（燃焼ノックバック）</option>
+                        <option value="ice">❄️ 氷結（ヒット時スロウ効果）</option>
+                        <option value="thunder">⚡ 電撃（多段ヒット＆スタン長め）</option>
+                        <option value="dark">🌑 闇黒（HP吸収効果あり）</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>エフェクトカラー</label>
+                    <div class="color-picker-row">
+                        <input type="color" id="skill-color" onchange="updateCurrentSkill()">
+                        <span style="font-size:0.8rem; color:var(--text-muted);">技のオーラや弾の色を変更できます</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右側：パラメータ調整＆プレビュー -->
+            <div class="card">
+                <h2>
+                    <span>性能チューニング</span>
+                    <span id="skill-rank-badge" style="font-size:0.8rem; background:#334155; padding:2px 8px; border-radius:4px;">通常スキル</span>
+                </h2>
+
+                <div class="form-group">
+                    <label>威力（ダメージ） <span class="val" id="val-power">100</span></label>
+                    <input type="range" id="skill-power" min="40" max="280" step="10" oninput="updateCurrentSkill()">
+                </div>
+
+                <div class="form-group">
+                    <label>スピード / 弾速 <span class="val" id="val-speed">10</span></label>
+                    <input type="range" id="skill-speed" min="4" max="22" step="1" oninput="updateCurrentSkill()">
+                </div>
+
+                <div class="form-group">
+                    <label>攻撃判定サイズ <span class="val" id="val-size">40</span></label>
+                    <input type="range" id="skill-size" min="20" max="90" step="5" oninput="updateCurrentSkill()">
+                </div>
+
+                <div class="form-group">
+                    <label>発生の速さ（隙の少なさ） <span class="val" id="val-startup">12F</span></label>
+                    <input type="range" id="skill-startup" min="4" max="30" step="2" oninput="updateCurrentSkill()">
+                </div>
+
+                <div class="cost-meter">
+                    <div style="display:flex; justify-content:space-between; font-size:0.85rem;">
+                        <span id="cost-title">消費エネルギー負荷</span>
+                        <span id="cost-text" style="font-weight:bold; color:var(--accent);">35%</span>
+                    </div>
+                    <div class="cost-bar-bg">
+                        <div class="cost-bar-fill" id="cost-bar" style="width: 35%;"></div>
+                    </div>
+                    <p id="skill-desc" style="font-size:0.8rem; color:var(--text-muted); margin-top:8px; line-height:1.4;">
+                        標準的な飛び道具。扱いやすく牽制に最適。
+                    </p>
+                </div>
+
+                <!-- プレビューキャンバス -->
+                <div style="margin-top: 14px; background:#020617; border-radius:8px; padding:8px; border:1px solid var(--border);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                        <span style="font-size:0.75rem; color:var(--text-muted);">技モーション プレビュー</span>
+                        <button class="preset-btn" onclick="triggerPreview()">▶ 試し撃ち</button>
+                    </div>
+                    <canvas id="preview-canvas" width="400" height="120" style="aspect-ratio: 400/120; border-radius:4px;"></canvas>
+                </div>
+
+                <button class="btn-primary" onclick="startBattleFromEditor()">🔥 この構成でバトル開始！</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- === 2. 対戦画面 === -->
+    <div id="screen-battle" class="screen">
+        <!-- 対戦モード切替バー -->
+        <div class="battle-mode-bar">
+            <div class="mode-switch-group">
+                <button class="mode-pill active" id="mode-cpu-btn" onclick="setBattleMode('CPU')">🤖 CPU対戦</button>
+                <button class="mode-pill p2p" id="mode-p2p-btn" onclick="setBattleMode('P2P')">🔗 URLでP2P対戦</button>
+            </div>
+            <div class="p2p-status-badge" id="p2p-status-badge">
+                <span class="status-dot" id="p2p-dot"></span>
+                <span id="p2p-status-text">CPUモード</span>
+            </div>
+        </div>
+
+        <!-- P2P URL接続パネル -->
+        <div class="p2p-panel" id="p2p-panel">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <span style="font-weight:bold; color:#10b981;">🔗 URL共有だけでP2Pオンライン対戦（お互いのカスタム技が自動反映）</span>
+                <button class="btn-secondary" onclick="disconnectP2P()">リセット</button>
+            </div>
+
+            <div class="p2p-steps">
+                <!-- ステップ1: 招待URL作成 -->
+                <div class="p2p-box" id="p2p-host-box">
+                    <h3>① 招待URLを発行して相手に送る（1P・青）</h3>
+                    <div class="p2p-btn-row">
+                        <button class="btn-secondary" style="background:#0284c7;" onclick="createAndCopyInviteUrl()">🔗 招待URLを作成して自動コピー</button>
+                    </div>
+                    <input type="text" id="p2p-invite-url" class="p2p-url-input" readonly placeholder="ボタンを押すと招待URLが生成・コピーされます">
+                    <div style="font-size:0.78rem; color:var(--text-muted); margin-top:4px;">
+                        相手が招待URLを開いて「参加URL」を返してくれたら、下に貼り付け（またはそのURLを開く）で即対戦開始！
+                    </div>
+                    <input type="text" id="p2p-reply-url-in" class="p2p-url-input" placeholder="相手から返ってきた参加URLをここに貼り付け..." oninput="handleReplyUrlInput(this.value)">
+                </div>
+
+                <!-- ステップ2: 招待URLを受け取った側 -->
+                <div class="p2p-box" id="p2p-guest-box">
+                    <h3>② 招待URLを受け取った人（2P・赤）</h3>
+                    <div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:6px;">
+                        招待URLから開いた場合は自動で参加URLが発行されます。直接貼り付けてもOK：
+                    </div>
+                    <input type="text" id="p2p-invite-url-in" class="p2p-url-input" placeholder="招待URLを貼り付け..." oninput="handleInviteUrlInput(this.value)">
+                    <div class="p2p-btn-row">
+                        <button class="btn-secondary" style="background:#10b981; color:#020617;" onclick="copyReplyUrl()">📋 参加URLをコピーして相手に返す</button>
+                    </div>
+                    <input type="text" id="p2p-reply-url-out" class="p2p-url-input" readonly placeholder="参加URLがここに自動生成されます">
+                </div>
+            </div>
+        </div>
+
+        <div class="game-wrapper">
+            <canvas id="game-canvas" width="900" height="506"></canvas>
+            <div id="game-overlay">
+                <div id="overlay-title">READY?</div>
+                <div id="overlay-sub">通常技を当てて必殺ゲージ100%を溜め、オリジナル必殺技を叩き込め！</div>
+                <button class="btn-primary" id="start-match-btn" style="max-width:260px;" onclick="handleStartButton()">FIGHT! (バトル開始)</button>
+            </div>
+        </div>
+
+        <!-- 操作説明＆現在の技セット -->
+        <div class="controls-info">
+            <div>
+                <span class="key-cap">A / D</span> 移動 &nbsp;
+                <span class="key-cap">W</span> ジャンプ &nbsp;
+                <span class="key-cap">S</span> ガード
+            </div>
+            <div class="skill-legend" id="battle-skill-legend"></div>
+        </div>
+
+        <!-- スマホ・タブレット用バーチャルパッド -->
+        <div class="touch-controls">
+            <div class="dpad">
+                <div></div>
+                <button class="t-btn" data-key="w">▲</button>
+                <div></div>
+                <button class="t-btn" data-key="a">◀</button>
+                <button class="t-btn" data-key="s">ガード</button>
+                <button class="t-btn" data-key="d">▶</button>
+            </div>
+            <div class="action-pad">
+                <button class="t-btn" data-key="j" id="t-btn-0">J</button>
+                <button class="t-btn" data-key="k" id="t-btn-1">K</button>
+                <button class="t-btn" data-key="l" id="t-btn-2">L</button>
+                <button class="t-btn" data-key="u" id="t-btn-3" style="border-color:var(--gold);">U(必殺)</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="toast">設定を保存しました！</div>
+
+<script>
+// ==========================================
+// 1. データ構造 & スキル定義（通常技 vs 必殺オリジナル技）
+// ==========================================
+let skills = [
+    {
+        name: "波動弾",
+        type: "projectile",
+        element: "fire",
+        color: "#38bdf8",
+        power: 90,
+        speed: 11,
+        size: 35,
+        startup: 10
+    },
+    {
+        name: "疾風突き",
+        type: "dash",
+        element: "thunder",
+        color: "#facc15",
+        power: 120,
+        speed: 18,
+        size: 45,
+        startup: 12
+    },
+    {
+        name: "昇竜ブレイク",
+        type: "uppercut",
+        element: "ice",
+        color: "#34d399",
+        power: 140,
+        speed: 14,
+        size: 50,
+        startup: 8
+    },
+    {
+        name: "メテオストーム",
+        type: "ult_meteor_rain",
+        element: "fire",
+        color: "#f59e0b",
+        power: 280,
+        speed: 14,
+        size: 65,
+        startup: 18
+    }
+];
+
+const normalPresets = {
+    fireball: { name: "紅蓮波動砲", type: "projectile", element: "fire", color: "#f97316", power: 100, speed: 12, size: 40, startup: 10 },
+    rush: { name: "雷光一閃", type: "dash", element: "thunder", color: "#eab308", power: 130, speed: 20, size: 45, startup: 10 },
+    uppercut: { name: "氷結昇竜", type: "uppercut", element: "ice", color: "#06b6d4", power: 140, speed: 14, size: 50, startup: 6 },
+    beam: { name: "メガ粒子ビーム", type: "beam", element: "fire", color: "#ec4899", power: 160, speed: 16, size: 55, startup: 18 },
+    meteor: { name: "アポカリプス", type: "meteor", element: "dark", color: "#a855f7", power: 170, speed: 10, size: 65, startup: 22 },
+    trap: { name: "地雷トラップ", type: "trap", element: "thunder", color: "#10b981", power: 150, speed: 6, size: 55, startup: 12 },
+    teleport: { name: "影縫いワープ", type: "teleport", element: "dark", color: "#6366f1", power: 140, speed: 18, size: 45, startup: 14 }
+};
+
+const ultimatePresets = {
+    ult_meteor_rain: { name: "メテオストーム", type: "ult_meteor_rain", element: "fire", color: "#f59e0b", power: 280, speed: 14, size: 65, startup: 18 },
+    ult_hyper_beam: { name: "ファイナルノヴァ", type: "ult_hyper_beam", element: "thunder", color: "#38bdf8", power: 320, speed: 18, size: 85, startup: 20 },
+    ult_omni_slash: { name: "無双乱舞・極", type: "ult_omni_slash", element: "dark", color: "#ec4899", power: 300, speed: 20, size: 60, startup: 12 },
+    ult_black_hole: { name: "グラビティエンド", type: "ult_black_hole", element: "ice", color: "#a855f7", power: 290, speed: 10, size: 80, startup: 16 }
+};
+
+let currentSlot = 0;
+
+function calculateSkillCost(sk, slotIndex = 0) {
+    if (slotIndex === 3 || sk.type.startsWith('ult_')) {
+        return 100;
+    }
+    let base = (sk.power * 0.25) + (sk.size * 0.3) + (sk.speed * 0.5) - (sk.startup * 0.5);
+    if (sk.type === 'beam' || sk.type === 'meteor') base += 15;
+    if (sk.type === 'uppercut') base += 10;
+    return Math.max(15, Math.min(85, Math.round(base)));
+}
+
+// ==========================================
+// 2. エディターUI制御
+// ==========================================
+function selectSlot(index) {
+    currentSlot = index;
+    document.querySelectorAll('.slot-btn').forEach((btn, i) => {
+        btn.classList.toggle('active', i === index);
+    });
+    renderSlotOptions(index === 3);
+    loadSlotToForm(skills[index]);
+    triggerPreview();
+}
+
+function renderSlotOptions(isUlt) {
+    const presetLabel = document.getElementById('preset-label');
+    const presetContainer = document.getElementById('preset-container');
+    const typeSelect = document.getElementById('skill-type');
+    const typeSelectLabel = document.getElementById('type-select-label');
+    const powerSlider = document.getElementById('skill-power');
+    const rankBadge = document.getElementById('skill-rank-badge');
+
+    if (isUlt) {
+        presetLabel.textContent = "👑 必殺オリジナル技プリセット（ゲージ100%消費）:";
+        presetLabel.style.color = "#fbbf24";
+        presetContainer.innerHTML = `
+            <button class="preset-btn ult-preset" onclick="applyPreset('ult_meteor_rain', true)">☄️ 流星群メテオ</button>
+            <button class="preset-btn ult-preset" onclick="applyPreset('ult_hyper_beam', true)">🌟 画面端極太砲</button>
+            <button class="preset-btn ult-preset" onclick="applyPreset('ult_omni_slash', true)">⚔️ 超高速乱舞斬</button>
+            <button class="preset-btn ult-preset" onclick="applyPreset('ult_black_hole', true)">🌌 吸引ブラックホール</button>
+        `;
+        typeSelectLabel.textContent = "👑 必殺オリジナル技のタイプ";
+        typeSelect.innerHTML = `
+            <option value="ult_meteor_rain">☄️ 【必殺】流星群メテオ（上空から5連続隕石）</option>
+            <option value="ult_hyper_beam">🌟 【必殺】画面貫通ハイパービーム（超極太レーザー）</option>
+            <option value="ult_omni_slash">⚔️ 【必殺】瞬間連撃・無双乱舞（ワープ高速連続斬り）</option>
+            <option value="ult_black_hole">🌌 【必殺】ブラックホール（相手を引き寄せて大爆発）</option>
+        `;
+        powerSlider.min = 200;
+        powerSlider.max = 400;
+        rankBadge.textContent = "👑 必殺オリジナル技";
+        rankBadge.style.background = "rgba(245, 158, 11, 0.25)";
+        rankBadge.style.color = "#fbbf24";
+    } else {
+        presetLabel.textContent = "クイックプリセット（通常技サンプル）:";
+        presetLabel.style.color = "var(--text-muted)";
+        presetContainer.innerHTML = `
+            <button class="preset-btn" onclick="applyPreset('fireball', false)">🔥 飛び道具</button>
+            <button class="preset-btn" onclick="applyPreset('rush', false)">⚡ 突進技</button>
+            <button class="preset-btn" onclick="applyPreset('uppercut', false)">🌪️ 対空・無敵</button>
+            <button class="preset-btn" onclick="applyPreset('beam', false)">🔦 レーザー</button>
+            <button class="preset-btn" onclick="applyPreset('meteor', false)">☄️ 隕石落下</button>
+            <button class="preset-btn" onclick="applyPreset('trap', false)">💣 設置トラップ</button>
+            <button class="preset-btn" onclick="applyPreset('teleport', false)">🌀 背後ワープ</button>
+        `;
+        typeSelectLabel.textContent = "技のタイプ（挙動）";
+        typeSelect.innerHTML = `
+            <option value="projectile">🔥 飛び道具（前方に弾を飛ばす）</option>
+            <option value="dash">⚡ 突進攻撃（高速で踏み込んで斬る）</option>
+            <option value="uppercut">🌪️ 対空アッパー（無敵付きで上昇攻撃）</option>
+            <option value="beam">🔦 貫通レーザー（瞬時に前方を薙ぎ払う）</option>
+            <option value="meteor">☄️ 落下攻撃（相手の上空から降らせる）</option>
+            <option value="trap">💣 設置トラップ（その場に罠を置いて時間差爆発）</option>
+            <option value="teleport">🌀 背後ワープ攻撃（相手の背後に回り込んで攻撃）</option>
+        `;
+        powerSlider.min = 40;
+        powerSlider.max = 220;
+        rankBadge.textContent = "通常スキル";
+        rankBadge.style.background = "#334155";
+        rankBadge.style.color = "#f8fafc";
+    }
+}
+
+function loadSlotToForm(sk) {
+    document.getElementById('skill-name').value = sk.name;
+    document.getElementById('skill-type').value = sk.type;
+    document.getElementById('skill-element').value = sk.element;
+    document.getElementById('skill-color').value = sk.color;
+    document.getElementById('skill-power').value = sk.power;
+    document.getElementById('skill-speed').value = sk.speed;
+    document.getElementById('skill-size').value = sk.size;
+    document.getElementById('skill-startup').value = sk.startup;
+    updateLabels(sk);
+}
+
+function updateCurrentSkill() {
+    const sk = skills[currentSlot];
+    sk.name = document.getElementById('skill-name').value || "カスタム技";
+    sk.type = document.getElementById('skill-type').value;
+    sk.element = document.getElementById('skill-element').value;
+    sk.color = document.getElementById('skill-color').value;
+    sk.power = parseInt(document.getElementById('skill-power').value);
+    sk.speed = parseInt(document.getElementById('skill-speed').value);
+    sk.size = parseInt(document.getElementById('skill-size').value);
+    sk.startup = parseInt(document.getElementById('skill-startup').value);
+
+    document.getElementById(`slot-name-${currentSlot}`).textContent = sk.name;
+    updateLabels(sk);
+    triggerPreview();
+
+    if (isP2PConnected()) {
+        sendP2P({ type: 'SYNC_SKILLS', skills });
+    }
+}
+
+function applyPreset(key, isUlt) {
+    const p = isUlt ? ultimatePresets[key] : normalPresets[key];
+    skills[currentSlot] = { ...p };
+    document.getElementById(`slot-name-${currentSlot}`).textContent = p.name;
+    loadSlotToForm(skills[currentSlot]);
+    triggerPreview();
+    showToast(`プリセット「${p.name}」を適用しました`);
+
+    if (isP2PConnected()) {
+        sendP2P({ type: 'SYNC_SKILLS', skills });
+    }
+}
+
+function updateLabels(sk) {
+    document.getElementById('val-power').textContent = sk.power;
+    document.getElementById('val-speed').textContent = sk.speed;
+    document.getElementById('val-size').textContent = sk.size;
+    document.getElementById('val-startup').textContent = sk.startup + "F";
+
+    const isUlt = currentSlot === 3;
+    const costTitle = document.getElementById('cost-title');
+    const costBar = document.getElementById('cost-bar');
+
+    if (isUlt) {
+        costTitle.textContent = "発動条件：必殺ゲージ（攻撃ヒットで蓄積）";
+        document.getElementById('cost-text').textContent = "100% 消費";
+        document.getElementById('cost-text').style.color = "#fbbf24";
+        costBar.style.width = "100%";
+        costBar.style.backgroundColor = "#f59e0b";
+    } else {
+        costTitle.textContent = "消費エネルギー負荷（時間経過で回復）";
+        const cost = calculateSkillCost(sk, currentSlot);
+        document.getElementById('cost-text').textContent = cost + "%";
+        document.getElementById('cost-text').style.color = "var(--accent)";
+        costBar.style.width = cost + "%";
+        costBar.style.backgroundColor = cost > 70 ? '#ef4444' : (cost > 45 ? '#f59e0b' : '#38bdf8');
+    }
+
+    const typeDescs = {
+        projectile: "前方にエネルギー弾を発射。遠距離からの牽制やコンボの締めに有効。",
+        dash: "高速で前方に踏み込みながら攻撃。一気に距離を詰めたい時に強力。",
+        uppercut: "発生直後に無敵時間があり、対空や切り返し（リバーサル）に最適。",
+        beam: "射程の長いレーザーを照射。弾速が極めて速く回避が困難。",
+        meteor: "相手の上空から隕石を落とす。ガードを揺さぶる奇襲攻撃。",
+        trap: "足元にエネルギー罠を設置。相手が近づくと爆発する。",
+        teleport: "相手の背後に瞬間移動して斬りつけるトリッキーな奇襲技。",
+        ult_meteor_rain: "【必殺技】無敵状態になり、上空から5発の巨大隕石を連続落下させる広範囲奥義。",
+        ult_hyper_beam: "【必殺技】画面端まで届く超極太レーザーを照射し続ける圧倒的破壊力の奥義。",
+        ult_omni_slash: "【必殺技】相手に瞬間接近し、超高速で連続斬りを叩き込む無敵乱舞奥義。",
+        ult_black_hole: "【必殺技】巨大な重力球を放ち、相手を引き寄せながら連続ダメージを与える奥義。"
+    };
+    const elemDescs = {
+        fire: "【炎熱】吹き飛ばし力が強い。",
+        ice: "【氷結】ヒット時に相手の移動速度を一時低下させる。",
+        thunder: "【電撃】ヒット時の硬直（スタン）が長く追撃しやすい。",
+        dark: "【闇黒】与えたダメージの25%分、自分のHPを回復する。"
+    };
+    document.getElementById('skill-desc').textContent = `${typeDescs[sk.type]} ${elemDescs[sk.element]}`;
+}
+
+function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ==========================================
+// 3. プレビューアニメーション
+// ==========================================
+const prevCanvas = document.getElementById('preview-canvas');
+const prevCtx = prevCanvas.getContext('2d');
+let prevTimer = 0;
+
+function triggerPreview() {
+    prevTimer = 60;
+}
+
+function renderPreview() {
+    prevCtx.fillStyle = '#020617';
+    prevCtx.fillRect(0, 0, prevCanvas.width, prevCanvas.height);
+
+    prevCtx.strokeStyle = '#334155';
+    prevCtx.beginPath();
+    prevCtx.moveTo(0, 100);
+    prevCtx.lineTo(400, 100);
+    prevCtx.stroke();
+
+    const sk = skills[currentSlot];
+    let px = 60;
+    let py = 60;
+
+    if (prevTimer > 0) {
+        prevTimer--;
+        const progress = (60 - prevTimer) / 60;
+
+        if (sk.type === 'dash') px += Math.min(200, progress * 350);
+        if (sk.type === 'uppercut') py -= Math.sin(progress * Math.PI) * 45;
+        if (sk.type === 'teleport' && progress > 0.3) px = 280;
+        if (sk.type === 'ult_omni_slash' && progress > 0.2) {
+            px = 285 + Math.sin(progress * 40) * 20;
+            py = 60 - Math.abs(Math.cos(progress * 30)) * 20;
+        }
+
+        prevCtx.save();
+        prevCtx.fillStyle = sk.color;
+        prevCtx.shadowColor = sk.color;
+        prevCtx.shadowBlur = 15;
+
+        if (sk.type === 'projectile') {
+            const bx = 90 + progress * (sk.speed * 25);
+            prevCtx.beginPath();
+            prevCtx.arc(bx, 75, sk.size * 0.4, 0, Math.PI * 2);
+            prevCtx.fill();
+        } else if (sk.type === 'beam' || sk.type === 'ult_hyper_beam') {
+            const hMult = sk.type === 'ult_hyper_beam' ? 0.85 : 0.45;
+            if (progress > 0.15 && progress < 0.85) {
+                prevCtx.fillRect(85, 75 - sk.size * (hMult / 2), 310, sk.size * hMult);
+            }
+        } else if (sk.type === 'meteor') {
+            const my = -20 + progress * 130;
+            prevCtx.beginPath();
+            prevCtx.arc(300, my, sk.size * 0.45, 0, Math.PI * 2);
+            prevCtx.fill();
+        } else if (sk.type === 'ult_meteor_rain') {
+            for (let m = 0; m < 4; m++) {
+                const mx = 220 + m * 40;
+                const my = ((progress * 220 + m * 35) % 130) - 20;
+                prevCtx.beginPath();
+                prevCtx.arc(mx, my, sk.size * 0.3, 0, Math.PI * 2);
+                prevCtx.fill();
+            }
+        } else if (sk.type === 'ult_black_hole') {
+            const bx = 90 + Math.min(200, progress * 300);
+            prevCtx.beginPath();
+            prevCtx.arc(bx, 70, sk.size * 0.45, 0, Math.PI * 2);
+            prevCtx.fill();
+            prevCtx.strokeStyle = '#fff';
+            prevCtx.lineWidth = 2;
+            prevCtx.stroke();
+        } else if (sk.type === 'trap') {
+            prevCtx.beginPath();
+            prevCtx.arc(140, 95, sk.size * 0.4, 0, Math.PI * 2);
+            prevCtx.fill();
+        } else {
+            prevCtx.beginPath();
+            prevCtx.arc(px + 20, py + 15, sk.size * 0.5, 0, Math.PI * 2);
+            prevCtx.fill();
+        }
+        prevCtx.restore();
+    }
+
+    prevCtx.fillStyle = '#3b82f6';
+    prevCtx.fillRect(px, py, 24, 40);
+    prevCtx.fillStyle = '#ef4444';
+    prevCtx.fillRect(310, 60, 24, 40);
+
+    requestAnimationFrame(renderPreview);
+}
+
+// ==========================================
+// 4. URLベース WebRTC P2P オンライン通信システム
+// ==========================================
+let battleMode = 'CPU'; // 'CPU' | 'P2P'
+let p2pRole = null;     // 'HOST' (1P) | 'GUEST' (2P)
+let peerConn = null;
+let dataChannel = null;
+let remoteSkills = null;
+let remoteKeys = {};
+let syncFrameCounter = 0;
+
+const rtcConfig = {
+    iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+    ]
+};
+
+function isP2PConnected() {
+    return battleMode === 'P2P' && dataChannel && dataChannel.readyState === 'open';
+}
+
+function getBasePageUrl() {
+    return window.location.href.split('#')[0].split('?')[0];
+}
+
+// URL圧縮（長いSDP文字列から不要な候補を減らしURLを短縮）
+function compressSDP(desc) {
+    const lines = desc.sdp.split(/\r?\n/);
+    const filtered = [];
+    let hostCount = 0;
+    let srflxCount = 0;
+    for (const line of lines) {
+        if (line.startsWith('a=candidate:')) {
+            if (line.includes(' typ host ') && line.includes(' udp ')) {
+                if (hostCount < 1) { filtered.push(line); hostCount++; }
+            } else if (line.includes(' typ srflx ') && line.includes(' udp ')) {
+                if (srflxCount < 1) { filtered.push(line); srflxCount++; }
+            }
+        } else if (
+            line.startsWith('v=') || line.startsWith('o=') || line.startsWith('s=') ||
+            line.startsWith('t=') || line.startsWith('m=') || line.startsWith('c=') ||
+            line.startsWith('a=ice-ufrag:') || line.startsWith('a=ice-pwd:') ||
+            line.startsWith('a=fingerprint:') || line.startsWith('a=setup:') ||
+            line.startsWith('a=mid:') || line.startsWith('a=sctp-port:') ||
+            line.startsWith('a=group:')
+        ) {
+            filtered.push(line);
+        }
+    }
+    const payload = JSON.stringify({ t: desc.type === 'offer' ? 'o' : 'a', s: filtered.join('\r\n') + '\r\n' });
+    return btoa(unescape(encodeURIComponent(payload)));
+}
+
+function decompressSDP(encoded) {
+    const obj = JSON.parse(decodeURIComponent(escape(atob(encoded.trim()))));
+    if (obj.type && obj.sdp) return obj;
+    return {
+        type: obj.t === 'o' ? 'offer' : 'answer',
+        sdp: obj.s
+    };
+}
+
+function extractParamFromUrlOrCode(input, paramName) {
+    const trimmed = input.trim();
+    if (!trimmed) return null;
+    try {
+        if (trimmed.includes('://') || trimmed.includes('#') || trimmed.includes('?')) {
+            const hashPart = trimmed.includes('#') ? trimmed.split('#')[1] : '';
+            const queryPart = trimmed.includes('?') ? trimmed.split('?')[1].split('#')[0] : '';
+            const params = new URLSearchParams(hashPart || queryPart);
+            if (params.has(paramName)) return params.get(paramName);
+        }
+    } catch (e) {}
+    return trimmed;
+}
+
+function setBattleMode(mode) {
+    battleMode = mode;
+    document.getElementById('mode-cpu-btn').classList.toggle('active', mode === 'CPU');
+    document.getElementById('mode-p2p-btn').classList.toggle('active', mode === 'P2P');
+    document.getElementById('p2p-panel').classList.toggle('open', mode === 'P2P');
+
+    updateP2PStatusUI();
+    updateOverlayForMode();
+}
+
+function updateP2PStatusUI() {
+    const dot = document.getElementById('p2p-dot');
+    const txt = document.getElementById('p2p-status-text');
+    dot.className = 'status-dot';
+
+    if (battleMode === 'CPU') {
+        txt.textContent = 'CPU対戦モード';
+    } else if (isP2PConnected()) {
+        dot.classList.add('connected');
+        txt.textContent = `P2P接続完了 (${p2pRole === 'HOST' ? '1P・青' : '2P・赤'})`;
+    } else if (peerConn) {
+        dot.classList.add('waiting');
+        txt.textContent = '相手の参加待ち...';
+    } else {
+        txt.textContent = 'URL未発行';
+    }
+}
+
+function updateOverlayForMode() {
+    const overlay = document.getElementById('game-overlay');
+    const title = document.getElementById('overlay-title');
+    const sub = document.getElementById('overlay-sub');
+    const btn = document.getElementById('start-match-btn');
+
+    if (gameState === 'PLAYING') return;
+
+    overlay.classList.remove('hidden');
+    if (battleMode === 'CPU') {
+        title.textContent = 'READY?';
+        sub.textContent = '通常技を当てて必殺ゲージ100%を溜め、オリジナル必殺技を叩き込め！';
+        btn.textContent = 'FIGHT! (CPUバトル開始)';
+        btn.style.display = 'inline-block';
+    } else {
+        if (!isP2PConnected()) {
+            title.textContent = '🔗 URLでP2P対戦';
+            sub.textContent = '上のパネルで「招待URL」を作成して相手に送るか、受け取った招待URLを開いてください。';
+            btn.style.display = 'none';
+        } else if (p2pRole === 'HOST') {
+            title.textContent = 'P2P CONNECTED!';
+            sub.textContent = '相手と繋がりました！あなたが1P（青）です。ボタンを押して対戦を開始します。';
+            btn.textContent = 'FIGHT! (P2P対戦開始)';
+            btn.style.display = 'inline-block';
+        } else {
+            title.textContent = 'P2P CONNECTED!';
+            sub.textContent = 'ホスト(1P)と繋がりました！あなたが2P（赤）です。ホストが開始するのを待っています...';
+            btn.style.display = 'none';
+        }
+    }
+}
+
+function handleStartButton() {
+    if (battleMode === 'P2P') {
+        if (!isP2PConnected()) {
+            showToast('先にURLでP2P接続を完了してください');
+            return;
+        }
+        if (p2pRole === 'HOST') {
+            resetMatch();
+            sendP2P({ type: 'START_MATCH', hostSkills: skills });
+        }
+    } else {
+        resetMatch();
+    }
+}
+
+function disconnectP2P() {
+    if (dataChannel) { try { dataChannel.close(); } catch(e){} dataChannel = null; }
+    if (peerConn) { try { peerConn.close(); } catch(e){} peerConn = null; }
+    p2pRole = null;
+    remoteSkills = null;
+    remoteKeys = {};
+    document.getElementById('p2p-invite-url').value = '';
+    document.getElementById('p2p-reply-url-in').value = '';
+    document.getElementById('p2p-invite-url-in').value = '';
+    document.getElementById('p2p-reply-url-out').value = '';
+    try { history.replaceState(null, '', getBasePageUrl()); } catch(e){}
+    gameState = 'IDLE';
+    updateP2PStatusUI();
+    updateOverlayForMode();
+}
+
+function setupDataChannel(dc) {
+    dataChannel = dc;
+    dc.onopen = () => {
+        updateP2PStatusUI();
+        updateOverlayForMode();
+        sendP2P({ type: 'SYNC_SKILLS', skills });
+        showToast('🎉 P2Pオンライン接続が完了しました！');
+    };
+    dc.onclose = () => {
+        updateP2PStatusUI();
+        gameState = 'IDLE';
+        updateOverlayForMode();
+        showToast('P2P接続が切断されました');
+    };
+    dc.onmessage = (e) => {
+        try {
+            const msg = JSON.parse(e.data);
+            handleP2PMessage(msg);
+        } catch (err) {}
+    };
+}
+
+function sendP2P(obj) {
+    if (dataChannel && dataChannel.readyState === 'open') {
+        dataChannel.send(JSON.stringify(obj));
+    }
+}
+
+function waitForIceGathering(pc) {
+    return new Promise(resolve => {
+        if (pc.iceGatheringState === 'complete') {
+            resolve();
+            return;
+        }
+        const timer = setTimeout(() => {
+            pc.removeEventListener('icegatheringstatechange', check);
+            resolve();
+        }, 2000);
+        function check() {
+            if (pc.iceGatheringState === 'complete') {
+                clearTimeout(timer);
+                pc.removeEventListener('icegatheringstatechange', check);
+                resolve();
+            }
+        }
+        pc.addEventListener('icegatheringstatechange', check);
+    });
+}
+
+function copyInputValue(id, successMsg) {
+    const el = document.getElementById(id);
+    if (!el || !el.value) {
+        showToast('URLがまだ生成されていません');
+        return;
+    }
+    el.select();
+    el.setSelectionRange(0, 99999);
+    document.execCommand('copy');
+    showToast(successMsg);
+}
+
+// ① ホスト：招待URLを作成して自動コピー
+async function createAndCopyInviteUrl() {
+    disconnectP2P();
+    p2pRole = 'HOST';
+    peerConn = new RTCPeerConnection(rtcConfig);
+    const dc = peerConn.createDataChannel('fighter-p2p', { ordered: false, maxRetransmits: 0 });
+    setupDataChannel(dc);
+
+    const urlBox = document.getElementById('p2p-invite-url');
+    urlBox.value = '招待URLを生成中...';
+    updateP2PStatusUI();
+
+    const offer = await peerConn.createOffer();
+    await peerConn.setLocalDescription(offer);
+    await waitForIceGathering(peerConn);
+
+    const token = compressSDP(peerConn.localDescription);
+    const inviteUrl = `${getBasePageUrl()}#invite=${encodeURIComponent(token)}`;
+    urlBox.value = inviteUrl;
+    copyInputValue('p2p-invite-url', '🔗 招待URLを作成＆コピーしました！LINEやDiscord等で相手に送ってください');
+}
+
+// ② ゲスト：招待URLを読み込んで参加URLを自動生成
+async function handleInviteUrlInput(rawUrl) {
+    const token = extractParamFromUrlOrCode(rawUrl, 'invite');
+    if (!token) return;
+    try {
+        const offerDesc = decompressSDP(token);
+        disconnectP2P();
+        p2pRole = 'GUEST';
+        peerConn = new RTCPeerConnection(rtcConfig);
+        peerConn.ondatachannel = (event) => {
+            setupDataChannel(event.channel);
+        };
+
+        const outBox = document.getElementById('p2p-reply-url-out');
+        outBox.value = '参加URLを生成中...';
+        updateP2PStatusUI();
+
+        await peerConn.setRemoteDescription(new RTCSessionDescription(offerDesc));
+        const answer = await peerConn.createAnswer();
+        await peerConn.setLocalDescription(answer);
+        await waitForIceGathering(peerConn);
+
+        const replyToken = compressSDP(peerConn.localDescription);
+        const replyUrl = `${getBasePageUrl()}#join=${encodeURIComponent(replyToken)}`;
+        outBox.value = replyUrl;
+        copyInputValue('p2p-reply-url-out', '📋 参加URLを生成＆コピーしました！相手にURLを返送してください');
+    } catch (e) {
+        showToast('招待URLの読み込みに失敗しました');
+    }
+}
+
+function copyReplyUrl() {
+    copyInputValue('p2p-reply-url-out', '📋 参加URLをコピーしました！相手に送ってください');
+}
+
+// ③ ホスト：相手から返ってきた参加URLを読み込んで即接続
+async function handleReplyUrlInput(rawUrl) {
+    const token = extractParamFromUrlOrCode(rawUrl, 'join');
+    if (!token || !peerConn) return;
+    try {
+        const answerDesc = decompressSDP(token);
+        await peerConn.setRemoteDescription(new RTCSessionDescription(answerDesc));
+        showToast('相手と接続しています...');
+    } catch (e) {
+        showToast('参加URLの形式が正しくありません');
+    }
+}
+
+// ページ起動時にURLハッシュ(#invite=... / #join=...)を自動検出
+function checkInitialUrlHash() {
+    const hash = window.location.hash;
+    if (!hash) return;
+    const params = new URLSearchParams(hash.slice(1));
+    if (params.has('invite')) {
+        switchTab('battle');
+        setBattleMode('P2P');
+        const fullUrl = window.location.href;
+        document.getElementById('p2p-invite-url-in').value = fullUrl;
+        handleInviteUrlInput(fullUrl);
+    } else if (params.has('join')) {
+        switchTab('battle');
+        setBattleMode('P2P');
+        document.getElementById('p2p-reply-url-in').value = window.location.href;
+        showToast('参加URLを検出しました。ホストのタブの「参加URL」欄に貼り付けてください！');
+    }
+}
+
+function handleP2PMessage(msg) {
+    if (msg.type === 'SYNC_SKILLS') {
+        remoteSkills = msg.skills;
+        if (p1 && p2) {
+            if (p2pRole === 'HOST') p2.skills = remoteSkills;
+            if (p2pRole === 'GUEST') p1.skills = remoteSkills;
+        }
+        showToast('相手のカスタムスキルを受信しました！');
+    } else if (msg.type === 'START_MATCH' && p2pRole === 'GUEST') {
+        remoteSkills = msg.hostSkills;
+        resetMatch();
+    } else if (msg.type === 'GUEST_INPUT' && p2pRole === 'HOST') {
+        remoteKeys = msg.keys || {};
+        if (typeof msg.skillIdx === 'number' && gameState === 'PLAYING' && p2) {
+            p2.useSkill(msg.skillIdx);
+        }
+    } else if (msg.type === 'STATE_SYNC' && p2pRole === 'GUEST') {
+        applyStateSnapshot(msg.state);
+    } else if (msg.type === 'FX_EVENT' && p2pRole === 'GUEST') {
+        if (msg.fx === 'PARTICLE') createParticles(msg.x, msg.y, msg.color, msg.count, true);
+        if (msg.fx === 'TEXT') addFloatingText(msg.x, msg.y, msg.text, msg.color, true);
+        if (msg.fx === 'SHAKE') screenShake = msg.val;
+    }
+}
+
+// ==========================================
+// 5. タブ切り替え & UI連動
+// ==========================================
+function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(`tab-${tab}`).classList.add('active');
+    document.getElementById(`screen-${tab}`).classList.add('active');
+
+    if (tab === 'battle') {
+        updateBattleLegend();
+        updateOverlayForMode();
+    }
+}
+
+function startBattleFromEditor() {
+    switchTab('battle');
+    if (battleMode === 'CPU') {
+        resetMatch();
+    } else if (isP2PConnected() && p2pRole === 'HOST') {
+        resetMatch();
+        sendP2P({ type: 'START_MATCH', hostSkills: skills });
+    }
+}
+
+function updateBattleLegend() {
+    const legend = document.getElementById('battle-skill-legend');
+    const keysLabel = ['J', 'K', 'L', 'U(必殺)'];
+    legend.innerHTML = skills.map((sk, i) => `
+        <div class="legend-item" id="legend-item-${i}">
+            <span class="key-cap" style="border-color:${i===3 ? 'var(--gold)' : sk.color}; color:${i===3 ? 'var(--gold)' : sk.color};">${keysLabel[i]}</span>
+            <span>${sk.name}</span>
+        </div>
+    `).join('');
+
+    skills.forEach((sk, i) => {
+        const btn = document.getElementById(`t-btn-${i}`);
+        if (btn) btn.innerHTML = `<span style="font-size:0.7rem">${keysLabel[i]}</span><span>${sk.name.slice(0,4)}</span>`;
+    });
+}
+
+function getLocalFighter() {
+    if (battleMode === 'P2P' && p2pRole === 'GUEST') return p2;
+    return p1;
+}
+
+function updateSkillButtonStates() {
+    const me = getLocalFighter();
+    skills.forEach((sk, i) => {
+        let canUse = false;
+        if (gameState === 'PLAYING' && me && me.hitstun <= 0 && !me.activeSkill) {
+            if (i === 3) {
+                canUse = me.ultGauge >= 100;
+            } else {
+                const cost = calculateSkillCost(sk, i);
+                canUse = me.energy >= cost;
+            }
+        }
+
+        const tBtn = document.getElementById(`t-btn-${i}`);
+        if (tBtn) tBtn.classList.toggle('disabled', !canUse);
+
+        const legendItem = document.getElementById(`legend-item-${i}`);
+        if (legendItem) legendItem.classList.toggle('disabled', !canUse);
+    });
+}
+
+// ==========================================
+// 6. 2D格闘ゲームエンジン
+// ==========================================
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+
+const GRAVITY = 0.7;
+const GROUND_Y = 430;
+const STAGE_WIDTH = 900;
+
+let gameState = 'IDLE'; // IDLE, PLAYING, GAMEOVER
+let projectiles = [];
+let particles = [];
+let floatingTexts = [];
+let screenShake = 0;
+
+// キー入力管理
+const keys = {};
+function triggerLocalSkill(slotIdx) {
+    if (gameState !== 'PLAYING') return;
+    if (battleMode === 'P2P' && p2pRole === 'GUEST') {
+        sendP2P({ type: 'GUEST_INPUT', keys, skillIdx: slotIdx });
+    } else if (p1) {
+        p1.useSkill(slotIdx);
+    }
+}
+
+window.addEventListener('keydown', e => {
+    if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
+    const k = e.key.toLowerCase();
+    keys[k] = true;
+    if (gameState === 'PLAYING') {
+        if (k === 'j') triggerLocalSkill(0);
+        if (k === 'k') triggerLocalSkill(1);
+        if (k === 'l') triggerLocalSkill(2);
+        if (k === 'u') triggerLocalSkill(3);
+    }
+});
+window.addEventListener('keyup', e => {
+    keys[e.key.toLowerCase()] = false;
+});
+
+// タッチボタンイベント
+document.querySelectorAll('.t-btn').forEach(btn => {
+    const k = btn.dataset.key;
+    btn.addEventListener('touchstart', e => {
+        e.preventDefault();
+        keys[k] = true;
+        if (gameState === 'PLAYING') {
+            if (k === 'j') triggerLocalSkill(0);
+            if (k === 'k') triggerLocalSkill(1);
+            if (k === 'l') triggerLocalSkill(2);
+            if (k === 'u') triggerLocalSkill(3);
+        }
+    });
+    btn.addEventListener('touchend', e => {
+        e.preventDefault();
+        keys[k] = false;
+    });
+});
+
+class Fighter {
+    constructor(x, color, controlType, skillSet) {
+        this.x = x;
+        this.y = GROUND_Y - 90;
+        this.w = 46;
+        this.h = 90;
+        this.vx = 0;
+        this.vy = 0;
+        this.color = color;
+        this.controlType = controlType; // 'LOCAL' | 'REMOTE' | 'CPU'
+        this.skills = skillSet;
+
+        this.maxHp = 1000;
+        this.hp = 1000;
+        this.energy = 100;
+        this.ultGauge = 0;
+        this.facing = x < 450 ? 1 : -1;
+
+        this.isBlocking = false;
+        this.hitstun = 0;
+        this.invincible = 0;
+        this.slowTimer = 0;
+
+        this.activeSkill = null;
+        this.activeSkillIndex = -1;
+        this.skillTimer = 0;
+        this.hasHitThisMove = false;
+    }
+
+    update(opponent) {
+        if (this.energy < 100) this.energy = Math.min(100, this.energy + 0.18);
+        if (this.invincible > 0) this.invincible--;
+        if (this.slowTimer > 0) this.slowTimer--;
+
+        if (this.hitstun > 0) {
+            this.hitstun--;
+            this.applyPhysics();
+            return;
+        }
+
+        if (this.activeSkill) {
+            this.processSkill(opponent);
+            this.applyPhysics();
+            return;
+        }
+
+        if (this.y + this.h >= GROUND_Y) {
+            this.facing = opponent.x >= this.x ? 1 : -1;
+        }
+
+        const moveSpeed = this.slowTimer > 0 ? 3 : 6;
+
+        if (this.controlType === 'LOCAL' || this.controlType === 'REMOTE') {
+            const inputSrc = this.controlType === 'LOCAL' ? keys : remoteKeys;
+            this.isBlocking = !!inputSrc['s'] && (this.y + this.h >= GROUND_Y);
+            if (!this.isBlocking) {
+                if (inputSrc['a']) this.vx = -moveSpeed;
+                else if (inputSrc['d']) this.vx = moveSpeed;
+                else this.vx *= 0.7;
+
+                if (inputSrc['w'] && this.y + this.h >= GROUND_Y) {
+                    this.vy = -15;
+                }
+            } else {
+                this.vx = 0;
+            }
+        } else {
+            this.updateAI(opponent, moveSpeed);
+        }
+
+        this.applyPhysics();
+    }
+
+    updateAI(opponent, moveSpeed) {
+        const dist = Math.abs(opponent.x - this.x);
+        this.isBlocking = false;
+
+        if (opponent.activeSkill && dist < 200 && Math.random() < 0.08) {
+            this.isBlocking = true;
+            this.vx = 0;
+            return;
+        }
+
+        if (dist > 260) {
+            this.vx = this.facing * moveSpeed * 0.85;
+        } else if (dist < 90) {
+            this.vx = -this.facing * moveSpeed * 0.6;
+        } else {
+            this.vx *= 0.8;
+        }
+
+        if (Math.random() < 0.015 && this.y + this.h >= GROUND_Y) {
+            this.vy = -14;
+        }
+
+        if (this.ultGauge >= 100 && Math.random() < 0.08) {
+            this.useSkill(3);
+            return;
+        }
+
+        if (Math.random() < 0.035) {
+            const idx = Math.floor(Math.random() * 3);
+            this.useSkill(idx);
+        }
+    }
+
+    useSkill(index) {
+        if (this.hitstun > 0 || this.activeSkill) return;
+        const sk = this.skills[index];
+        const isUlt = (index === 3);
+
+        if (isUlt) {
+            if (this.ultGauge < 100) {
+                if (this.controlType !== 'CPU') addFloatingText(this.x, this.y - 10, "必殺ゲージ不足!", "#fbbf24");
+                return;
+            }
+            this.ultGauge = 0;
+            this.invincible = sk.startup + 25;
+            addFloatingText(this.x, this.y - 25, `★${sk.name}!!`, "#fbbf24");
+            triggerShake(10);
+        } else {
+            const cost = calculateSkillCost(sk, index);
+            if (this.energy < cost) {
+                if (this.controlType !== 'CPU') addFloatingText(this.x, this.y - 10, "ENERGY不足!", "#94a3b8");
+                return;
+            }
+            this.energy -= cost;
+        }
+
+        this.activeSkill = sk;
+        this.activeSkillIndex = index;
+        this.skillTimer = 0;
+        this.hasHitThisMove = false;
+        this.isBlocking = false;
+
+        if (sk.type === 'uppercut') {
+            this.invincible = sk.startup + 12;
+        }
+        if (sk.type === 'teleport' || sk.type === 'ult_omni_slash') {
+            createParticles(this.x + this.w/2, this.y + this.h/2, sk.color, 20);
+        }
+    }
+
+    processSkill(opponent) {
+        const sk = this.activeSkill;
+        const isUlt = (this.activeSkillIndex === 3);
+        this.skillTimer++;
+
+        if (this.skillTimer === sk.startup) {
+            if (sk.type === 'projectile') {
+                projectiles.push({
+                    owner: this,
+                    x: this.x + (this.facing === 1 ? this.w : -sk.size),
+                    y: this.y + this.h * 0.4,
+                    vx: this.facing * sk.speed,
+                    vy: 0,
+                    radius: sk.size * 0.45,
+                    skill: sk,
+                    isUlt: false,
+                    life: 120,
+                    isTrap: false,
+                    isBlackHole: false
+                });
+            } else if (sk.type === 'meteor') {
+                projectiles.push({
+                    owner: this,
+                    x: opponent.x + opponent.w / 2,
+                    y: -40,
+                    vx: 0,
+                    vy: sk.speed * 1.1,
+                    radius: sk.size * 0.5,
+                    skill: sk,
+                    isUlt: false,
+                    life: 100,
+                    isTrap: false,
+                    isBlackHole: false
+                });
+            } else if (sk.type === 'ult_meteor_rain') {
+                const perHitPower = Math.round(sk.power / 3.5);
+                for (let m = 0; m < 5; m++) {
+                    const offsetX = (m - 2) * 85;
+                    projectiles.push({
+                        owner: this,
+                        x: Math.max(40, Math.min(STAGE_WIDTH - 40, opponent.x + opponent.w / 2 + offsetX)),
+                        y: -50 - m * 85,
+                        vx: 0,
+                        vy: sk.speed * 1.15,
+                        radius: sk.size * 0.45,
+                        skill: { ...sk, power: perHitPower },
+                        isUlt: true,
+                        life: 160,
+                        isTrap: false,
+                        isBlackHole: false
+                    });
+                }
+            } else if (sk.type === 'ult_black_hole') {
+                projectiles.push({
+                    owner: this,
+                    x: this.x + (this.facing === 1 ? this.w + 30 : -30),
+                    y: this.y + this.h * 0.35,
+                    vx: this.facing * (sk.speed * 0.45),
+                    vy: 0,
+                    radius: sk.size * 0.65,
+                    skill: sk,
+                    isUlt: true,
+                    life: 130,
+                    isTrap: false,
+                    isBlackHole: true
+                });
+            } else if (sk.type === 'trap') {
+                projectiles.push({
+                    owner: this,
+                    x: this.x + this.facing * 70,
+                    y: GROUND_Y - 15,
+                    vx: 0,
+                    vy: 0,
+                    radius: sk.size * 0.5,
+                    skill: sk,
+                    isUlt: false,
+                    life: 180,
+                    isTrap: true,
+                    isBlackHole: false
+                });
+            } else if (sk.type === 'teleport') {
+                this.x = Math.max(20, Math.min(STAGE_WIDTH - this.w - 20, opponent.x + opponent.facing * -65));
+                this.facing = opponent.x >= this.x ? 1 : -1;
+                createParticles(this.x + this.w/2, this.y + this.h/2, sk.color, 15);
+            } else if (sk.type === 'uppercut') {
+                this.vy = -16;
+                this.vx = this.facing * 6;
+            }
+        }
+
+        const activeDuration = isUlt ? 26 : 14;
+        if (this.skillTimer >= sk.startup && this.skillTimer <= sk.startup + activeDuration) {
+            if (sk.type === 'dash') {
+                this.vx = this.facing * sk.speed;
+                createParticles(this.x + this.w/2, this.y + this.h/2, sk.color, 2);
+            }
+
+            if (sk.type === 'ult_omni_slash') {
+                if ((this.skillTimer - sk.startup) % 6 === 0) {
+                    const side = ((this.skillTimer - sk.startup) / 6) % 2 === 0 ? -55 : 55;
+                    this.x = Math.max(20, Math.min(STAGE_WIDTH - this.w - 20, opponent.x + side));
+                    this.facing = opponent.x >= this.x ? 1 : -1;
+                    createParticles(opponent.x + opponent.w/2, opponent.y + opponent.h/2, sk.color, 12);
+
+                    const slashSkill = { ...sk, power: Math.round(sk.power / 4) };
+                    const hb = this.getAttackHitbox(slashSkill);
+                    if (rectIntersect(hb, opponent)) {
+                        applyHit(this, opponent, slashSkill, true);
+                    }
+                }
+            }
+
+            if (!this.hasHitThisMove && ['dash', 'uppercut', 'beam', 'teleport', 'ult_hyper_beam'].includes(sk.type)) {
+                let hitBox = this.getAttackHitbox(sk);
+                if (rectIntersect(hitBox, opponent)) {
+                    this.hasHitThisMove = true;
+                    applyHit(this, opponent, sk, isUlt);
+                }
+            }
+        } else {
+            this.vx *= 0.8;
+        }
+
+        if (this.skillTimer >= sk.startup + activeDuration + 10) {
+            this.activeSkill = null;
+            this.activeSkillIndex = -1;
+        }
+    }
+
+    getAttackHitbox(sk) {
+        if (sk.type === 'ult_hyper_beam') {
+            return {
+                x: this.facing === 1 ? this.x + this.w : 0,
+                y: this.y - 10,
+                w: STAGE_WIDTH,
+                h: sk.size * 1.1
+            };
+        }
+        if (sk.type === 'beam') {
+            return {
+                x: this.facing === 1 ? this.x + this.w : this.x - 450,
+                y: this.y + 20,
+                w: 450,
+                h: sk.size * 0.7
+            };
+        }
+        return {
+            x: this.facing === 1 ? this.x + this.w - 10 : this.x - sk.size - 10,
+            y: this.y - 10,
+            w: sk.size + 20,
+            h: this.h + 10
+        };
+    }
+
+    applyPhysics() {
+        this.vy += GRAVITY;
+        this.x += this.vx;
+        this.y += this.vy;
+
+        if (this.y + this.h >= GROUND_Y) {
+            this.y = GROUND_Y - this.h;
+            this.vy = 0;
+        }
+        if (this.x < 10) this.x = 10;
+        if (this.x + this.w > STAGE_WIDTH - 10) this.x = STAGE_WIDTH - 10 - this.w;
+    }
+
+    draw() {
+        ctx.save();
+
+        if (this.ultGauge >= 100) {
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(this.x + this.w/2, GROUND_Y, 34 + Math.sin(Date.now() * 0.01) * 4, 10, 0, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        if (this.invincible > 0 && Math.floor(this.invincible / 2) % 2 === 0) {
+            ctx.globalAlpha = 0.5;
+        }
+
+        ctx.fillStyle = 'rgba(0,0,0,0.4)';
+        ctx.beginPath();
+        ctx.ellipse(this.x + this.w/2, GROUND_Y, 26, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = this.slowTimer > 0 ? '#67e8f9' : this.color;
+        ctx.fillRect(this.x, this.y, this.w, this.h);
+
+        ctx.fillStyle = '#fff';
+        const eyeX = this.facing === 1 ? this.x + this.w - 16 : this.x + 4;
+        ctx.fillRect(eyeX, this.y + 14, 12, 8);
+
+        if (this.isBlocking) {
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(this.x - 6, this.y - 6, this.w + 12, this.h + 12);
+        }
+
+        if (this.activeSkill) {
+            const sk = this.activeSkill;
+            const isUlt = (this.activeSkillIndex === 3);
+            const activeDuration = isUlt ? 26 : 14;
+
+            if (this.skillTimer < sk.startup) {
+                ctx.strokeStyle = sk.color;
+                ctx.lineWidth = isUlt ? 5 : 3;
+                ctx.beginPath();
+                ctx.arc(this.x + this.w/2, this.y + this.h/2, (sk.startup - this.skillTimer) * (isUlt ? 4 : 3), 0, Math.PI * 2);
+                ctx.stroke();
+            } else if (this.skillTimer <= sk.startup + activeDuration) {
+                const hb = this.getAttackHitbox(sk);
+                ctx.fillStyle = sk.color;
+                ctx.shadowColor = sk.color;
+                ctx.shadowBlur = isUlt ? 30 : 20;
+                ctx.globalAlpha = 0.78;
+                ctx.fillRect(hb.x, hb.y, hb.w, hb.h);
+            }
+        }
+
+        ctx.restore();
+    }
+}
+
+function triggerShake(val) {
+    screenShake = Math.max(screenShake, val);
+    if (battleMode === 'P2P' && p2pRole === 'HOST') {
+        sendP2P({ type: 'FX_EVENT', fx: 'SHAKE', val });
+    }
+}
+
+function applyHit(attacker, defender, sk, isUlt = false) {
+    if (defender.invincible > 0) return;
+
+    let dmg = sk.power;
+    let blocked = false;
+
+    if (defender.isBlocking) {
+        dmg = Math.round(dmg * 0.2);
+        blocked = true;
+        defender.vx = attacker.facing * 6;
+        addFloatingText(defender.x, defender.y - 10, `GUARD (-${dmg})`, "#38bdf8");
+    } else {
+        defender.hp = Math.max(0, defender.hp - dmg);
+        defender.hitstun = sk.element === 'thunder' ? 24 : 15;
+        defender.vx = attacker.facing * (sk.element === 'fire' ? 14 : 8);
+        if (sk.type === 'uppercut') defender.vy = -12;
+
+        if (!isUlt) {
+            const gain = Math.min(45, Math.max(15, Math.round(dmg * 0.22)));
+            const prevGauge = attacker.ultGauge;
+            attacker.ultGauge = Math.min(100, attacker.ultGauge + gain);
+            if (prevGauge < 100 && attacker.ultGauge >= 100) {
+                addFloatingText(attacker.x, attacker.y - 35, "必殺ゲージ MAX!!", "#fbbf24");
+            }
+        }
+
+        if (sk.element === 'ice') {
+            defender.slowTimer = 180;
+            addFloatingText(defender.x, defender.y - 35, "SLOW!", "#67e8f9");
+        }
+        if (sk.element === 'dark') {
+            const heal = Math.round(dmg * 0.25);
+            attacker.hp = Math.min(attacker.maxHp, attacker.hp + heal);
+            addFloatingText(attacker.x, attacker.y - 20, `+${heal}`, "#a855f7");
+        }
+
+        triggerShake(Math.min(22, Math.round(dmg / 10)));
+        addFloatingText(defender.x, defender.y - 15, `${dmg}!`, sk.color);
+    }
+
+    createParticles(defender.x + defender.w/2, defender.y + defender.h/2, sk.color, blocked ? 8 : 22);
+}
+
+function createParticles(x, y, color, count, fromSync = false) {
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x, y,
+            vx: (Math.random() - 0.5) * 12,
+            vy: (Math.random() - 0.5) * 12,
+            size: Math.random() * 6 + 2,
+            color,
+            life: 25
+        });
+    }
+    if (!fromSync && battleMode === 'P2P' && p2pRole === 'HOST') {
+        sendP2P({ type: 'FX_EVENT', fx: 'PARTICLE', x, y, color, count });
+    }
+}
+
+function addFloatingText(x, y, text, color, fromSync = false) {
+    floatingTexts.push({ x, y, text, color, life: 45 });
+    if (!fromSync && battleMode === 'P2P' && p2pRole === 'HOST') {
+        sendP2P({ type: 'FX_EVENT', fx: 'TEXT', x, y, text, color });
+    }
+}
+
+function rectIntersect(r1, r2) {
+    return !(r2.x > r1.x + r1.w ||
+             r2.x + r2.w < r1.x ||
+             r2.y > r1.y + r1.h ||
+             r2.y + r2.h < r1.y);
+}
+
+// ==========================================
+// 7. P2P状態同期スナップショット
+// ==========================================
+function serializeFighter(f) {
+    return {
+        x: f.x, y: f.y, vx: f.vx, vy: f.vy,
+        hp: f.hp, energy: f.energy, ultGauge: f.ultGauge,
+        facing: f.facing, isBlocking: f.isBlocking,
+        hitstun: f.hitstun, invincible: f.invincible, slowTimer: f.slowTimer,
+        activeSkill: f.activeSkill, activeSkillIndex: f.activeSkillIndex,
+        skillTimer: f.skillTimer
+    };
+}
+
+function restoreFighter(f, data) {
+    if (!f || !data) return;
+    Object.assign(f, data);
+}
+
+function sendStateSnapshot() {
+    if (battleMode !== 'P2P' || p2pRole !== 'HOST' || !p1 || !p2) return;
+    const state = {
+        gameState,
+        p1: serializeFighter(p1),
+        p2: serializeFighter(p2),
+        projectiles: projectiles.map(p => ({
+            x: p.x, y: p.y, radius: p.radius,
+            skill: p.skill, isUlt: p.isUlt,
+            isTrap: p.isTrap, isBlackHole: p.isBlackHole
+        }))
+    };
+    sendP2P({ type: 'STATE_SYNC', state });
+}
+
+function applyStateSnapshot(state) {
+    if (!p1 || !p2) return;
+    restoreFighter(p1, state.p1);
+    restoreFighter(p2, state.p2);
+    projectiles = state.projectiles || [];
+
+    if (gameState !== state.gameState) {
+        gameState = state.gameState;
+        if (gameState === 'GAMEOVER') {
+            showGameOverOverlay();
+        } else if (gameState === 'PLAYING') {
+            document.getElementById('game-overlay').classList.add('hidden');
+        }
+    }
+}
+
+// ==========================================
+// 8. メインゲームループ & HUD描画
+// ==========================================
+let p1, p2;
+
+function resetMatch() {
+    if (battleMode === 'P2P') {
+        const oppSkills = remoteSkills || skills;
+        if (p2pRole === 'HOST') {
+            p1 = new Fighter(180, '#3b82f6', 'LOCAL', skills);
+            p2 = new Fighter(670, '#ef4444', 'REMOTE', oppSkills);
+        } else {
+            p1 = new Fighter(180, '#3b82f6', 'REMOTE', oppSkills);
+            p2 = new Fighter(670, '#ef4444', 'LOCAL', skills);
+        }
+    } else {
+        const normKeys = Object.keys(normalPresets);
+        const ultKeys = Object.keys(ultimatePresets);
+        const cpuSkills = [
+            { ...normalPresets[normKeys[Math.floor(Math.random() * normKeys.length)]] },
+            { ...normalPresets[normKeys[Math.floor(Math.random() * normKeys.length)]] },
+            { ...normalPresets[normKeys[Math.floor(Math.random() * normKeys.length)]] },
+            { ...ultimatePresets[ultKeys[Math.floor(Math.random() * ultKeys.length)]] }
+        ];
+        p1 = new Fighter(180, '#3b82f6', 'LOCAL', skills);
+        p2 = new Fighter(670, '#ef4444', 'CPU', cpuSkills);
+    }
+
+    projectiles = [];
+    particles = [];
+    floatingTexts = [];
+    gameState = 'PLAYING';
+    document.getElementById('game-overlay').classList.add('hidden');
+}
+
+function showGameOverOverlay() {
+    const overlay = document.getElementById('game-overlay');
+    const title = document.getElementById('overlay-title');
+    const sub = document.getElementById('overlay-sub');
+    const btn = document.getElementById('start-match-btn');
+
+    const iAmP2 = (battleMode === 'P2P' && p2pRole === 'GUEST');
+    const won = iAmP2 ? (p2.hp > 0) : (p1.hp > 0);
+
+    title.textContent = won ? "YOU WIN! 🎉" : "YOU LOSE... 💀";
+    if (battleMode === 'P2P') {
+        sub.textContent = p2pRole === 'HOST' ? "もう一度対戦する場合は下のボタンを押してください！" : "ホストが再戦を開始するのを待っています...";
+        btn.textContent = "REMATCH! (再戦する)";
+        btn.style.display = p2pRole === 'HOST' ? 'inline-block' : 'none';
+    } else {
+        sub.textContent = "技エディターでスキルを調整して再挑戦しよう！";
+        btn.textContent = "FIGHT! (もう一度対戦)";
+        btn.style.display = 'inline-block';
+    }
+    overlay.classList.remove('hidden');
+}
+
+function drawHUD() {
+    const isGuest = (battleMode === 'P2P' && p2pRole === 'GUEST');
+
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(30, 24, 360, 22);
+    ctx.fillStyle = '#3b82f6';
+    ctx.fillRect(30, 24, 360 * (p1.hp / p1.maxHp), 22);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.strokeRect(30, 24, 360, 22);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(30, 50, 175, 8);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(30, 50, 175 * (p1.energy / 100), 8);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(215, 50, 175, 10);
+    ctx.fillStyle = p1.ultGauge >= 100 ? '#f59e0b' : '#b45309';
+    ctx.fillRect(215, 50, 175 * (p1.ultGauge / 100), 10);
+    ctx.strokeStyle = p1.ultGauge >= 100 ? '#fef08a' : '#78350f';
+    ctx.strokeRect(215, 50, 175, 10);
+
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(STAGE_WIDTH - 390, 24, 360, 22);
+    const p2W = 360 * (p2.hp / p2.maxHp);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(STAGE_WIDTH - 30 - p2W, 24, p2W, 22);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.strokeRect(STAGE_WIDTH - 390, 24, 360, 22);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(STAGE_WIDTH - 390, 50, 175, 8);
+    const p2EnW = 175 * (p2.energy / 100);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(STAGE_WIDTH - 215 - p2EnW, 50, p2EnW, 8);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(STAGE_WIDTH - 205, 50, 175, 10);
+    const p2UltW = 175 * (p2.ultGauge / 100);
+    ctx.fillStyle = p2.ultGauge >= 100 ? '#f59e0b' : '#b45309';
+    ctx.fillRect(STAGE_WIDTH - 30 - p2UltW, 50, p2UltW, 10);
+    ctx.strokeStyle = p2.ultGauge >= 100 ? '#fef08a' : '#78350f';
+    ctx.strokeRect(STAGE_WIDTH - 205, 50, 175, 10);
+
+    const p1Label = battleMode === 'P2P' ? (isGuest ? `1P HOST (${p1.hp})` : `1P YOU (${p1.hp})`) : `PLAYER 1 (${p1.hp})`;
+    const p2Label = battleMode === 'P2P' ? (isGuest ? `2P YOU (${p2.hp})` : `2P GUEST (${p2.hp})`) : `CPU (${p2.hp})`;
+
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.fillText(p1Label, 30, 18);
+
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillStyle = p1.ultGauge >= 100 ? '#fbbf24' : '#94a3b8';
+    ctx.fillText(`必殺ゲージ: ${Math.floor(p1.ultGauge)}%${(!isGuest && p1.ultGauge >= 100) ? ' [Uで発動!]' : ''}`, 215, 73);
+
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.fillStyle = '#fff';
+    ctx.fillText(p2Label, STAGE_WIDTH - 30, 18);
+
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillStyle = p2.ultGauge >= 100 ? '#fbbf24' : '#94a3b8';
+    ctx.fillText(`必殺ゲージ: ${Math.floor(p2.ultGauge)}%${(isGuest && p2.ultGauge >= 100) ? ' [Uで発動!]' : ''}`, STAGE_WIDTH - 30, 73);
+    ctx.textAlign = 'left';
+}
+
+function gameLoop() {
+    ctx.save();
+
+    if (screenShake > 0) {
+        ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+        screenShake *= 0.85;
+        if (screenShake < 0.5) screenShake = 0;
+    }
+
+    const grad = ctx.createLinearGradient(0, 0, 0, STAGE_WIDTH);
+    grad.addColorStop(0, '#090d16');
+    grad.addColorStop(1, '#1e293b');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, STAGE_WIDTH, 506);
+
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < STAGE_WIDTH; x += 50) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, GROUND_Y); ctx.stroke();
+    }
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, GROUND_Y, STAGE_WIDTH, 506 - GROUND_Y);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, GROUND_Y); ctx.lineTo(STAGE_WIDTH, GROUND_Y); ctx.stroke();
+
+    if (gameState === 'PLAYING' && p1 && p2) {
+        if (battleMode === 'P2P' && p2pRole === 'GUEST') {
+            syncFrameCounter++;
+            if (syncFrameCounter % 2 === 0) {
+                sendP2P({
+                    type: 'GUEST_INPUT',
+                    keys: { a: !!keys['a'], d: !!keys['d'], w: !!keys['w'], s: !!keys['s'] }
+                });
+            }
+        } else {
+            p1.update(p2);
+            p2.update(p1);
+
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                const p = projectiles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life--;
+
+                const target = p.owner === p1 ? p2 : p1;
+
+                if (p.isBlackHole) {
+                    const dx = p.x - (target.x + target.w / 2);
+                    target.x += Math.sign(dx) * 3.2;
+                    createParticles(p.x, p.y, p.skill.color, 1);
+                }
+
+                const hitBox = { x: p.x - p.radius, y: p.y - p.radius, w: p.radius * 2, h: p.radius * 2 };
+
+                if (rectIntersect(hitBox, target)) {
+                    applyHit(p.owner, target, p.skill, p.isUlt);
+                    projectiles.splice(i, 1);
+                    continue;
+                }
+                if (p.life <= 0 || p.x < -80 || p.x > STAGE_WIDTH + 80 || p.y > GROUND_Y) {
+                    createParticles(p.x, p.y, p.skill.color, 10);
+                    projectiles.splice(i, 1);
+                }
+            }
+
+            if (p1.hp <= 0 || p2.hp <= 0) {
+                gameState = 'GAMEOVER';
+                showGameOverOverlay();
+            }
+
+            if (battleMode === 'P2P' && p2pRole === 'HOST') {
+                sendStateSnapshot();
+            }
+        }
+    }
+
+    updateSkillButtonStates();
+
+    if (p1 && p2) {
+        p1.draw();
+        p2.draw();
+        drawHUD();
+    }
+
+    projectiles.forEach(p => {
+        ctx.save();
+        ctx.fillStyle = p.skill.color;
+        ctx.shadowColor = p.skill.color;
+        ctx.shadowBlur = p.isUlt ? 25 : 15;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        if (p.isTrap || p.isBlackHole) {
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+        ctx.restore();
+    });
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.life--;
+        ctx.fillStyle = pt.color;
+        ctx.globalAlpha = pt.life / 25;
+        ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+        ctx.globalAlpha = 1;
+        if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 1.2;
+        ft.life--;
+        ctx.font = 'bold 18px sans-serif';
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    ctx.restore();
+    requestAnimationFrame(gameLoop);
+}
+
+// 初期化
+selectSlot(0);
+renderPreview();
+checkInitialUrlHash();
+gameLoop();
+</script>
+</body>
+</html>
