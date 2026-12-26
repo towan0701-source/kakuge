@@ -440,6 +440,39 @@
             flex-wrap: wrap;
         }
 
+        .adventure-panel {
+            display: none;
+            background: linear-gradient(135deg, #172554, #1e293b);
+            border: 1px solid #a78bfa;
+            border-radius: 12px;
+            padding: 14px 16px;
+            margin: 0 auto 12px;
+            max-width: 900px;
+        }
+        .adventure-panel.open { display: block; }
+        .adventure-stats {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px 22px;
+            margin-top: 8px;
+            color: #cbd5e1;
+            font-size: .9rem;
+        }
+        .adventure-stats strong { color: #fef08a; font-size: 1.08rem; }
+        .rating-line {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 20px;
+            margin-top: 10px;
+            padding: 9px 12px;
+            background: #020617;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: .86rem;
+        }
+        .rating-line strong { color: #fbbf24; font-size: 1.05rem; }
+
         .game-wrapper {
             position: relative;
             width: 100%;
@@ -607,6 +640,63 @@
         .toast.show {
             opacity: 1;
         }
+
+        /* 必殺ゲージ蓄積データ */
+        .gauge-data-card { margin-top: 18px; }
+        .gauge-data-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+            margin: 10px 0 14px;
+        }
+        .gauge-stat {
+            background: #0f172a;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            padding: 12px;
+            min-width: 0;
+        }
+        .gauge-stat .gauge-stat-label { color: var(--text-muted); font-size: .76rem; }
+        .gauge-stat strong { display: block; color: #fbbf24; font-size: 1.35rem; margin-top: 3px; font-variant-numeric: tabular-nums; }
+        .gauge-rate-track { height: 12px; background: #334155; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+        .gauge-rate-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #f59e0b, #facc15); transition: width .2s; }
+        .gauge-breakdown {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .gauge-breakdown div { background: rgba(15,23,42,.72); border-radius: 7px; padding: 8px; font-size: .76rem; color: var(--text-muted); }
+        .gauge-breakdown strong { display: block; color: var(--text-main); font-size: .95rem; margin-top: 2px; }
+        .gauge-skill-rates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+        .gauge-skill-rate { background: #111c32; border: 1px solid #475569; border-radius: 8px; padding: 10px; min-width: 0; }
+        .gauge-skill-rate small { display: block; color: var(--text-muted); font-size: .72rem; overflow-wrap: anywhere; }
+        .gauge-skill-rate strong { display: block; color: #fbbf24; font-size: 1.12rem; margin: 3px 0; font-variant-numeric: tabular-nums; }
+        .gauge-skill-rate span { display: block; color: #cbd5e1; font-size: .72rem; }
+        .gauge-formula { color: var(--text-muted); font-size: .77rem; line-height: 1.55; margin-top: 10px; }
+
+        /* ローカル保存した技セット */
+        .skill-save-panel { margin-top: 18px; }
+        .skill-save-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+        .skill-save-controls label { display: block; color: var(--text-muted); font-size: .8rem; margin-bottom: 5px; }
+        .skill-save-controls input { width: 100%; }
+        .saved-loadout-list { display: grid; gap: 8px; margin-top: 14px; }
+        .saved-loadout-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #0f172a; border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; }
+        .saved-loadout-info { min-width: 0; }
+        .saved-loadout-info strong { display: block; overflow-wrap: anywhere; }
+        .saved-loadout-info small { display: block; color: var(--text-muted); margin-top: 3px; font-size: .72rem; }
+        .saved-loadout-actions { display: flex; gap: 6px; flex-shrink: 0; }
+        .saved-loadout-actions button { padding: 7px 10px; font-size: .78rem; }
+        .empty-loadouts { color: var(--text-muted); font-size: .83rem; padding: 12px; text-align: center; border: 1px dashed var(--border); border-radius: 8px; }
+        @media (max-width: 560px) {
+            .gauge-data-grid { grid-template-columns: 1fr; }
+            .gauge-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .gauge-skill-rates { grid-template-columns: 1fr; }
+            .skill-save-controls { grid-template-columns: 1fr; }
+            .saved-loadout-row { align-items: flex-start; flex-direction: column; }
+            .saved-loadout-actions { width: 100%; }
+            .saved-loadout-actions button { flex: 1; }
+        }
     </style>
 </head>
 <body>
@@ -736,6 +826,59 @@
                 <button class="btn-primary" onclick="startBattleFromEditor()">🔥 この構成でバトル開始！</button>
             </div>
         </div>
+
+        <!-- 必殺ゲージ蓄積速度の数値データ -->
+        <div class="card gauge-data-card">
+            <h2>
+                <span>⚡ 必殺ゲージ蓄積データ</span>
+                <span style="font-size:.75rem; color:var(--text-muted);">必殺技（U）の性能だけで自動計算</span>
+            </h2>
+            <div class="gauge-data-grid">
+                <div class="gauge-stat">
+                    <span class="gauge-stat-label">必殺技（U）のステータス倍率</span>
+                    <strong id="gauge-status-multiplier">1.00×</strong>
+                </div>
+                <div class="gauge-stat">
+                    <span class="gauge-stat-label">通常技1ヒット時の増加量</span>
+                    <strong id="gauge-gain-per-hit">+30.0%</strong>
+                </div>
+                <div class="gauge-stat">
+                    <span class="gauge-stat-label">0%から必殺発動まで</span>
+                    <strong id="gauge-hits-needed">4回</strong>
+                </div>
+            </div>
+            <div style="display:flex; justify-content:space-between; gap:8px; font-size:.78rem;">
+                <span style="color:var(--text-muted);">通常技を1回ヒットさせた場合（U技の性能で決定）</span>
+                <strong id="gauge-fill-caption" style="color:#fbbf24;">+30.0 / 100%</strong>
+            </div>
+            <div class="gauge-rate-track"><div class="gauge-rate-fill" id="gauge-rate-fill"></div></div>
+            <div class="gauge-breakdown">
+                <div>必殺技の威力<strong id="gauge-avg-power">—</strong></div>
+                <div>必殺技の速度<strong id="gauge-avg-speed">—</strong></div>
+                <div>必殺技の判定サイズ<strong id="gauge-avg-size">—</strong></div>
+                <div>必殺技の発生<strong id="gauge-avg-startup">—</strong></div>
+            </div>
+            <div class="gauge-skill-rates" aria-label="通常技ヒット時の必殺ゲージ増加量。増加量は必殺技Uの性能で決まります">
+                <div class="gauge-skill-rate"><small id="gauge-skill-name-0">J / 弱</small><strong id="gauge-skill-gain-0">+—%</strong><span id="gauge-skill-hits-0">U技の性能を反映</span></div>
+                <div class="gauge-skill-rate"><small id="gauge-skill-name-1">K / 中</small><strong id="gauge-skill-gain-1">+—%</strong><span id="gauge-skill-hits-1">U技の性能を反映</span></div>
+                <div class="gauge-skill-rate"><small id="gauge-skill-name-2">L / 強</small><strong id="gauge-skill-gain-2">+—%</strong><span id="gauge-skill-hits-2">U技の性能を反映</span></div>
+            </div>
+            <p class="gauge-formula">ゲージ増加量は、装備中の必殺技（U）のステータスだけを参照します。通常技J/K/Lのどれを当てても、同じ増加量です。必殺技のステータス倍率 ＝ 威力/100×40% ＋ 速度/12×15% ＋ 判定サイズ/40×15% ＋ (12/発生F)×30%。<br>通常技1ヒットのゲージ増加量 ＝ 30 ÷ (必殺技ステータス倍率×CPU耐性)²（最低4.0%、最大40.0%）。必殺技Uの威力・速度・判定サイズを上げる、または発生Fを短くすると、ゲージが溜まりにくくなります。通常技がガードされた場合と必殺技のヒットでは増加しません。</p>
+        </div>
+
+        <!-- 複数の技セットをブラウザ内に保存 -->
+        <div class="card skill-save-panel">
+            <h2><span>💾 技セットのローカル保存</span><span style="font-size:.75rem; color:var(--text-muted);">このブラウザに複数保存</span></h2>
+            <div class="skill-save-controls">
+                <div>
+                    <label for="skillset-save-name">保存する技セット名</label>
+                    <input type="text" id="skillset-save-name" maxlength="24" placeholder="例：スピード重視セット">
+                </div>
+                <button class="btn-secondary" onclick="saveSkillLoadout()">💾 現在の4技を保存</button>
+            </div>
+            <p style="color:var(--text-muted); font-size:.77rem; margin-top:8px;">通常技3つと必殺技1つをまとめて保存します。保存データはこの端末・ブラウザ内に残り、別端末とは共有されません。</p>
+            <div id="saved-loadout-list" class="saved-loadout-list"><div class="empty-loadouts">保存した技セットはまだありません。</div></div>
+        </div>
     </div>
 
     <!-- === 2. 対戦画面 === -->
@@ -744,6 +887,7 @@
         <div class="battle-mode-bar">
             <div class="mode-switch-group">
                 <button class="mode-pill active" id="mode-cpu-btn" onclick="setBattleMode('CPU')">🤖 CPU対戦</button>
+                <button class="mode-pill" id="mode-adventure-btn" onclick="setBattleMode('ADVENTURE')">🏆 アドベンチャー</button>
                 <button class="mode-pill p2p" id="mode-p2p-btn" onclick="setBattleMode('P2P')">🔗 URLでP2P対戦</button>
             </div>
             <div class="p2p-status-badge" id="p2p-status-badge">
@@ -752,40 +896,50 @@
             </div>
         </div>
 
-        <!-- P2P URL接続パネル -->
+        <!-- 連勝式アドベンチャー -->
+        <div class="adventure-panel" id="adventure-panel">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <strong style="color:#c4b5fd;">🏆 ADVENTURE CHALLENGE</strong>
+                <button class="btn-secondary" onclick="startAdventure()">最初から挑戦</button>
+            </div>
+            <div class="adventure-stats">
+                <span>現在の連勝：<strong id="adventure-streak">0</strong></span>
+                <span>次の敵：<strong id="adventure-enemy-level">Lv.1</strong></span>
+                <span>最高記録：<strong id="adventure-best">0連勝</strong></span>
+            </div>
+            <p style="color:#cbd5e1; font-size:.82rem; margin-top:8px; line-height:1.5;">勝つたびにCPUのHP・攻撃力・必殺ゲージ耐性が上昇。負けるとその挑戦は終了します。</p>
+        </div>
+
+        <!-- URLを貼るだけのP2P接続 -->
         <div class="p2p-panel" id="p2p-panel">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                <span style="font-weight:bold; color:#10b981;">🔗 URL共有だけでP2Pオンライン対戦（お互いのカスタム技が自動反映）</span>
+                <span style="font-weight:bold; color:#10b981;">🔗 招待URLを貼り付けるだけでオンライン対戦</span>
                 <button class="btn-secondary" onclick="disconnectP2P()">リセット</button>
             </div>
-
+            <div class="rating-line">
+                <span>あなたのレート：<strong id="p2p-own-rating">1000</strong></span>
+                <span>相手のレート：<strong id="p2p-opponent-rating">未接続</strong></span>
+                <span style="color:var(--text-muted);">勝敗に応じてElo方式で変動</span>
+            </div>
             <div class="p2p-steps">
-                <!-- ステップ1: 招待URL作成 -->
                 <div class="p2p-box" id="p2p-host-box">
-                    <h3>① 招待URLを発行して相手に送る（1P・青）</h3>
+                    <h3>① ホスト（招待する側）</h3>
                     <div class="p2p-btn-row">
-                        <button class="btn-secondary" style="background:#0284c7;" onclick="createAndCopyInviteUrl()">🔗 招待URLを作成して自動コピー</button>
+                        <button class="btn-secondary" style="background:#0284c7;" onclick="createAndCopyInviteUrl()">🔗 対戦URLを発行してコピー</button>
                     </div>
-                    <input type="text" id="p2p-invite-url" class="p2p-url-input" readonly placeholder="ボタンを押すと招待URLが生成・コピーされます">
-                    <div style="font-size:0.78rem; color:var(--text-muted); margin-top:4px;">
-                        相手が招待URLを開いて「参加URL」を返してくれたら、下に貼り付け（またはそのURLを開く）で即対戦開始！
-                    </div>
-                    <input type="text" id="p2p-reply-url-in" class="p2p-url-input" placeholder="相手から返ってきた参加URLをここに貼り付け..." oninput="handleReplyUrlInput(this.value)">
+                    <input type="text" id="p2p-invite-url" class="p2p-url-input" readonly placeholder="ここに招待URLが表示されます">
+                    <div style="font-size:.78rem; color:var(--text-muted); margin-top:4px;">URLを相手に送ってください。相手が接続すると自動で対戦準備が完了します。</div>
                 </div>
-
-                <!-- ステップ2: 招待URLを受け取った側 -->
                 <div class="p2p-box" id="p2p-guest-box">
-                    <h3>② 招待URLを受け取った人（2P・赤）</h3>
-                    <div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:6px;">
-                        招待URLから開いた場合は自動で参加URLが発行されます。直接貼り付けてもOK：
-                    </div>
-                    <input type="text" id="p2p-invite-url-in" class="p2p-url-input" placeholder="招待URLを貼り付け..." oninput="handleInviteUrlInput(this.value)">
+                    <h3>② ゲスト（参加する側）</h3>
+                    <div style="font-size:.78rem; color:var(--text-muted); margin-bottom:6px;">ホストから届いたURLを貼り付けると、自動で接続を開始します。</div>
+                    <input type="text" id="p2p-invite-url-in" class="p2p-url-input" placeholder="ホストの招待URLを貼り付け..." oninput="handleInviteUrlInput(this.value)">
                     <div class="p2p-btn-row">
-                        <button class="btn-secondary" style="background:#10b981; color:#020617;" onclick="copyReplyUrl()">📋 参加URLをコピーして相手に返す</button>
+                        <button class="btn-secondary" style="background:#10b981; color:#020617;" onclick="connectGuestFromInput()">招待URLに接続</button>
                     </div>
-                    <input type="text" id="p2p-reply-url-out" class="p2p-url-input" readonly placeholder="参加URLがここに自動生成されます">
                 </div>
             </div>
+            <p style="font-size:.76rem; color:var(--text-muted); margin-top:10px; line-height:1.5;">接続にはインターネットとHTTPSで公開された同じゲームページが必要です。PeerJSのシグナリングを使って接続先を見つけた後、ゲームデータはブラウザ間でP2P通信します。</p>
         </div>
 
         <div class="game-wrapper">
@@ -829,6 +983,7 @@
 
 <div id="toast" class="toast">設定を保存しました！</div>
 
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 // ==========================================
 // 1. データ構造 & スキル定義（通常技 vs 必殺オリジナル技）
@@ -915,6 +1070,7 @@ function selectSlot(index) {
     });
     renderSlotOptions(index === 3);
     loadSlotToForm(skills[index]);
+    updateGaugeRateDisplay();
     triggerPreview();
 }
 
@@ -1002,6 +1158,8 @@ function updateCurrentSkill() {
 
     document.getElementById(`slot-name-${currentSlot}`).textContent = sk.name;
     updateLabels(sk);
+    refreshLocalFighterGaugeStatus();
+    updateGaugeRateDisplay();
     triggerPreview();
 
     if (isP2PConnected()) {
@@ -1014,6 +1172,8 @@ function applyPreset(key, isUlt) {
     skills[currentSlot] = { ...p };
     document.getElementById(`slot-name-${currentSlot}`).textContent = p.name;
     loadSlotToForm(skills[currentSlot]);
+    refreshLocalFighterGaugeStatus();
+    updateGaugeRateDisplay();
     triggerPreview();
     showToast(`プリセット「${p.name}」を適用しました`);
 
@@ -1067,6 +1227,147 @@ function updateLabels(sk) {
         dark: "【闇黒】与えたダメージの25%分、自分のHPを回復する。"
     };
     document.getElementById('skill-desc').textContent = `${typeDescs[sk.type]} ${elemDescs[sk.element]}`;
+    updateGaugeRateDisplay();
+}
+
+function updateGaugeRateDisplay() {
+    // 必殺ゲージの蓄積速度は、常にUスロットの必殺技ステータスから算出する。
+    const data = getGaugeRateData(skills);
+    const setText = (id, value) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = value;
+    };
+    setText('gauge-status-multiplier', `${data.multiplier.toFixed(2)}×`);
+    setText('gauge-gain-per-hit', `+${data.gainPerHit.toFixed(2)}%`);
+    setText('gauge-hits-needed', `${data.hitsToFull}回`);
+    setText('gauge-fill-caption', `通常技1ヒットで +${data.gainPerHit.toFixed(2)} / 100%`);
+    setText('gauge-avg-power', String(data.ultimate.power));
+    setText('gauge-avg-speed', String(data.ultimate.speed));
+    setText('gauge-avg-size', String(data.ultimate.size));
+    setText('gauge-avg-startup', `${data.ultimate.startup}F`);
+    const fill = document.getElementById('gauge-rate-fill');
+    if (fill) fill.style.width = `${Math.min(100, data.gainPerHit)}%`;
+    const keys = ['J / 弱', 'K / 中', 'L / 強'];
+    data.perSkill.forEach((entry, index) => {
+        const name = skills[index]?.name || '名称未設定';
+        setText(`gauge-skill-name-${index}`, `${keys[index]}：${name}`);
+        setText(`gauge-skill-gain-${index}`, `+${entry.gainPerHit.toFixed(2)}%`);
+        setText(`gauge-skill-hits-${index}`, `${entry.hitsToFull}ヒットで100%（U基準）`);
+    });
+}
+function refreshLocalFighterGaugeStatus() {
+    const fighter = (battleMode === 'P2P' && p2pRole === 'GUEST') ? p2 : p1;
+    if (fighter && fighter.controlType === 'LOCAL') {
+        fighter.skills = skills;
+        fighter.statusMultiplier = calculateFighterStatusMultiplier(skills) * (fighter.gaugeStatusMultiplier || 1);
+    }
+}
+
+// ==========================================
+// 技セットの複数ローカル保存（LocalStorage）
+// ==========================================
+const SKILLSET_STORAGE_KEY = 'customSkillFighter.savedLoadouts.v1';
+let savedSkillLoadouts = loadSavedSkillLoadouts();
+
+function loadSavedSkillLoadouts() {
+    try {
+        const raw = JSON.parse(localStorage.getItem(SKILLSET_STORAGE_KEY) || '[]');
+        if (!Array.isArray(raw)) return [];
+        return raw.filter(item => item && typeof item.name === 'string' && Array.isArray(item.skills) && item.skills.length === 4)
+            .map(item => ({
+                id: String(item.id || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
+                name: item.name.slice(0, 24),
+                savedAt: Number(item.savedAt) || Date.now(),
+                skills: item.skills.map(sk => ({ ...sk }))
+            }));
+    } catch (e) {
+        return [];
+    }
+}
+
+function persistSavedSkillLoadouts() {
+    try {
+        localStorage.setItem(SKILLSET_STORAGE_KEY, JSON.stringify(savedSkillLoadouts));
+        return true;
+    } catch (e) {
+        showToast('保存できませんでした。ブラウザの保存容量を確認してください');
+        return false;
+    }
+}
+
+function escapeLoadoutText(value) {
+    return String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function renderSavedSkillLoadouts() {
+    const list = document.getElementById('saved-loadout-list');
+    if (!list) return;
+    if (!savedSkillLoadouts.length) {
+        list.innerHTML = '<div class="empty-loadouts">保存した技セットはまだありません。</div>';
+        return;
+    }
+    list.innerHTML = savedSkillLoadouts.map(item => {
+        const date = new Date(item.savedAt).toLocaleString('ja-JP');
+        const names = item.skills.map(sk => escapeLoadoutText(sk.name || '名称未設定')).join(' / ');
+        return `<div class="saved-loadout-row">
+            <div class="saved-loadout-info"><strong>${escapeLoadoutText(item.name)}</strong><small>${names}<br>保存日時：${date}</small></div>
+            <div class="saved-loadout-actions">
+                <button class="btn-secondary" onclick="applySavedSkillLoadout('${item.id}')">読み込む</button>
+                <button class="btn-secondary" style="background:#7f1d1d;" onclick="deleteSavedSkillLoadout('${item.id}')">削除</button>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function saveSkillLoadout() {
+    const nameInput = document.getElementById('skillset-save-name');
+    const name = (nameInput.value || '').trim() || `技セット ${savedSkillLoadouts.length + 1}`;
+    const clonedSkills = JSON.parse(JSON.stringify(skills));
+    const item = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+        name: name.slice(0, 24),
+        savedAt: Date.now(),
+        skills: clonedSkills
+    };
+    savedSkillLoadouts.unshift(item);
+    if (!persistSavedSkillLoadouts()) {
+        savedSkillLoadouts.shift();
+        return;
+    }
+    nameInput.value = '';
+    renderSavedSkillLoadouts();
+    showToast(`「${item.name}」をローカル保存しました`);
+}
+
+function applySavedSkillLoadout(id) {
+    const item = savedSkillLoadouts.find(entry => entry.id === id);
+    if (!item || !Array.isArray(item.skills) || item.skills.length !== 4) {
+        showToast('保存データを読み込めませんでした');
+        return;
+    }
+    skills = item.skills.map(sk => ({ ...sk }));
+    for (let i = 0; i < 4; i++) {
+        const label = document.getElementById(`slot-name-${i}`);
+        if (label) label.textContent = skills[i].name || 'カスタム技';
+    }
+    renderSlotOptions(currentSlot === 3);
+    loadSlotToForm(skills[currentSlot]);
+    refreshLocalFighterGaugeStatus();
+    updateGaugeRateDisplay();
+    if (isP2PConnected()) sendP2P({ type: 'SYNC_SKILLS', skills });
+    showToast(`「${item.name}」を読み込みました`);
+}
+
+function deleteSavedSkillLoadout(id) {
+    const index = savedSkillLoadouts.findIndex(entry => entry.id === id);
+    if (index < 0) return;
+    const removed = savedSkillLoadouts.splice(index, 1)[0];
+    if (!persistSavedSkillLoadouts()) {
+        savedSkillLoadouts.splice(index, 0, removed);
+        return;
+    }
+    renderSavedSkillLoadouts();
+    showToast(`「${removed.name}」を削除しました`);
 }
 
 function showToast(msg) {
@@ -1170,89 +1471,101 @@ function renderPreview() {
 }
 
 // ==========================================
-// 4. URLベース WebRTC P2P オンライン通信システム
+// 4. PeerJS URL共有P2P + Eloレート
 // ==========================================
-let battleMode = 'CPU'; // 'CPU' | 'P2P'
-let p2pRole = null;     // 'HOST' (1P) | 'GUEST' (2P)
-let peerConn = null;
-let dataChannel = null;
+let battleMode = 'CPU'; // 'CPU' | 'ADVENTURE' | 'P2P'
+let p2pRole = null;     // 'HOST' | 'GUEST'
+let peerClient = null;
+let dataChannel = null; // PeerJS DataConnection
 let remoteSkills = null;
 let remoteKeys = {};
 let syncFrameCounter = 0;
+let hostSyncFrameCounter = 0;
+let inviteJoinTimer = null;
+let targetHostId = null;
+let opponentRating = 1000;
+let currentP2PMatchId = null;
+let lastRatedMatchId = null;
+let p2pMatchOpponentRating = 1000;
+let p2pMatchLocalRating = 1000;
 
-const rtcConfig = {
-    iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' }
-    ]
-};
+const RATING_STORAGE_KEY = 'customSkillFighter.p2pRating.v1';
+const DEFAULT_RATING = 1000;
+const ELO_K_FACTOR = 32;
+let localRating = loadLocalRating();
+
+function loadLocalRating() {
+    try {
+        const saved = Number(localStorage.getItem(RATING_STORAGE_KEY));
+        return Number.isFinite(saved) && saved >= 100 ? Math.round(saved) : DEFAULT_RATING;
+    } catch (e) {
+        return DEFAULT_RATING;
+    }
+}
+
+function saveLocalRating() {
+    try { localStorage.setItem(RATING_STORAGE_KEY, String(localRating)); } catch (e) {}
+    updateRatingUI();
+}
+
+function updateRatingUI() {
+    const own = document.getElementById('p2p-own-rating');
+    const opp = document.getElementById('p2p-opponent-rating');
+    if (own) own.textContent = String(localRating);
+    if (opp) opp.textContent = p2pRole && dataChannel ? String(opponentRating) : '未接続';
+}
+
+function calculateEloChange(myRating, enemyRating, won) {
+    const expected = 1 / (1 + Math.pow(10, (enemyRating - myRating) / 400));
+    const score = won ? 1 : 0;
+    return Math.round(ELO_K_FACTOR * (score - expected));
+}
+
+function finalizeP2PRating(won) {
+    if (battleMode !== 'P2P' || !currentP2PMatchId || lastRatedMatchId === currentP2PMatchId) return;
+    const before = p2pMatchLocalRating;
+    const against = p2pMatchOpponentRating;
+    const delta = calculateEloChange(before, against, won);
+    localRating = Math.max(100, before + delta);
+    lastRatedMatchId = currentP2PMatchId;
+    saveLocalRating();
+    sendP2P({ type: 'PLAYER_PROFILE', rating: localRating });
+    const sign = delta > 0 ? '+' : '';
+    showToast(`レート ${sign}${delta}（${before} → ${localRating}）`);
+}
 
 function isP2PConnected() {
-    return battleMode === 'P2P' && dataChannel && dataChannel.readyState === 'open';
+    return battleMode === 'P2P' && !!dataChannel && dataChannel.open === true;
 }
 
 function getBasePageUrl() {
     return window.location.href.split('#')[0].split('?')[0];
 }
 
-// URL圧縮（長いSDP文字列から不要な候補を減らしURLを短縮）
-function compressSDP(desc) {
-    const lines = desc.sdp.split(/\r?\n/);
-    const filtered = [];
-    let hostCount = 0;
-    let srflxCount = 0;
-    for (const line of lines) {
-        if (line.startsWith('a=candidate:')) {
-            if (line.includes(' typ host ') && line.includes(' udp ')) {
-                if (hostCount < 1) { filtered.push(line); hostCount++; }
-            } else if (line.includes(' typ srflx ') && line.includes(' udp ')) {
-                if (srflxCount < 1) { filtered.push(line); srflxCount++; }
-            }
-        } else if (
-            line.startsWith('v=') || line.startsWith('o=') || line.startsWith('s=') ||
-            line.startsWith('t=') || line.startsWith('m=') || line.startsWith('c=') ||
-            line.startsWith('a=ice-ufrag:') || line.startsWith('a=ice-pwd:') ||
-            line.startsWith('a=fingerprint:') || line.startsWith('a=setup:') ||
-            line.startsWith('a=mid:') || line.startsWith('a=sctp-port:') ||
-            line.startsWith('a=group:')
-        ) {
-            filtered.push(line);
-        }
+function createPeerClient() {
+    if (typeof Peer === 'undefined') {
+        showToast('通信ライブラリを読み込めません。ネット接続を確認してください');
+        throw new Error('PeerJS library missing');
     }
-    const payload = JSON.stringify({ t: desc.type === 'offer' ? 'o' : 'a', s: filtered.join('\r\n') + '\r\n' });
-    return btoa(unescape(encodeURIComponent(payload)));
-}
-
-function decompressSDP(encoded) {
-    const obj = JSON.parse(decodeURIComponent(escape(atob(encoded.trim()))));
-    if (obj.type && obj.sdp) return obj;
-    return {
-        type: obj.t === 'o' ? 'offer' : 'answer',
-        sdp: obj.s
-    };
-}
-
-function extractParamFromUrlOrCode(input, paramName) {
-    const trimmed = input.trim();
-    if (!trimmed) return null;
-    try {
-        if (trimmed.includes('://') || trimmed.includes('#') || trimmed.includes('?')) {
-            const hashPart = trimmed.includes('#') ? trimmed.split('#')[1] : '';
-            const queryPart = trimmed.includes('?') ? trimmed.split('?')[1].split('#')[0] : '';
-            const params = new URLSearchParams(hashPart || queryPart);
-            if (params.has(paramName)) return params.get(paramName);
-        }
-    } catch (e) {}
-    return trimmed;
+    return new Peer(undefined, {
+        debug: 1,
+        config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
+    });
 }
 
 function setBattleMode(mode) {
+    if (gameState === 'PLAYING' && mode !== battleMode) {
+        showToast('対戦中はモードを変更できません');
+        return;
+    }
     battleMode = mode;
     document.getElementById('mode-cpu-btn').classList.toggle('active', mode === 'CPU');
+    document.getElementById('mode-adventure-btn').classList.toggle('active', mode === 'ADVENTURE');
     document.getElementById('mode-p2p-btn').classList.toggle('active', mode === 'P2P');
     document.getElementById('p2p-panel').classList.toggle('open', mode === 'P2P');
-
+    document.getElementById('adventure-panel').classList.toggle('open', mode === 'ADVENTURE');
     updateP2PStatusUI();
+    updateAdventureUI();
     updateOverlayForMode();
 }
 
@@ -1263,15 +1576,18 @@ function updateP2PStatusUI() {
 
     if (battleMode === 'CPU') {
         txt.textContent = 'CPU対戦モード';
+    } else if (battleMode === 'ADVENTURE') {
+        txt.textContent = `アドベンチャー・${adventureWins}連勝中`;
     } else if (isP2PConnected()) {
         dot.classList.add('connected');
-        txt.textContent = `P2P接続完了 (${p2pRole === 'HOST' ? '1P・青' : '2P・赤'})`;
-    } else if (peerConn) {
+        txt.textContent = `P2P接続完了 (${p2pRole === 'HOST' ? 'ホスト・青' : 'ゲスト・赤'})`;
+    } else if (peerClient) {
         dot.classList.add('waiting');
-        txt.textContent = '相手の参加待ち...';
+        txt.textContent = p2pRole === 'HOST' ? '相手の接続待ち...' : 'ホストへ接続中...';
     } else {
-        txt.textContent = 'URL未発行';
+        txt.textContent = '招待URL未発行';
     }
+    updateRatingUI();
 }
 
 function updateOverlayForMode() {
@@ -1279,28 +1595,34 @@ function updateOverlayForMode() {
     const title = document.getElementById('overlay-title');
     const sub = document.getElementById('overlay-sub');
     const btn = document.getElementById('start-match-btn');
-
     if (gameState === 'PLAYING') return;
 
     overlay.classList.remove('hidden');
     if (battleMode === 'CPU') {
         title.textContent = 'READY?';
-        sub.textContent = '通常技を当てて必殺ゲージ100%を溜め、オリジナル必殺技を叩き込め！';
+        sub.textContent = '通常技を当てて必殺ゲージを溜め、オリジナル必殺技を叩き込め！';
         btn.textContent = 'FIGHT! (CPUバトル開始)';
+        btn.style.display = 'inline-block';
+    } else if (battleMode === 'ADVENTURE') {
+        title.textContent = adventureRunActive ? 'NEXT CHALLENGER' : 'ADVENTURE MODE';
+        sub.textContent = adventureRunActive
+            ? `${adventureWins}連勝中！次はLv.${adventureWins + 1}の強敵です。`
+            : '連勝するほどCPUが強化されます。負けると挑戦終了！';
+        btn.textContent = adventureRunActive ? 'NEXT BATTLE (次の敵へ)' : 'START ADVENTURE';
         btn.style.display = 'inline-block';
     } else {
         if (!isP2PConnected()) {
             title.textContent = '🔗 URLでP2P対戦';
-            sub.textContent = '上のパネルで「招待URL」を作成して相手に送るか、受け取った招待URLを開いてください。';
+            sub.textContent = 'ホストは招待URLを発行。ゲストはそのURLを貼り付けるだけで接続できます。';
             btn.style.display = 'none';
         } else if (p2pRole === 'HOST') {
             title.textContent = 'P2P CONNECTED!';
-            sub.textContent = '相手と繋がりました！あなたが1P（青）です。ボタンを押して対戦を開始します。';
+            sub.textContent = '相手と接続しました。あなたがホスト（青）です。対戦を開始できます。';
             btn.textContent = 'FIGHT! (P2P対戦開始)';
             btn.style.display = 'inline-block';
         } else {
             title.textContent = 'P2P CONNECTED!';
-            sub.textContent = 'ホスト(1P)と繋がりました！あなたが2P（赤）です。ホストが開始するのを待っています...';
+            sub.textContent = 'ホストと接続しました。ホストが対戦を開始するのを待っています。';
             btn.style.display = 'none';
         }
     }
@@ -1309,80 +1631,157 @@ function updateOverlayForMode() {
 function handleStartButton() {
     if (battleMode === 'P2P') {
         if (!isP2PConnected()) {
-            showToast('先にURLでP2P接続を完了してください');
+            showToast('先に招待URLでP2P接続を完了してください');
             return;
         }
         if (p2pRole === 'HOST') {
+            currentP2PMatchId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+            p2pMatchLocalRating = localRating;
+            p2pMatchOpponentRating = opponentRating;
             resetMatch();
-            sendP2P({ type: 'START_MATCH', hostSkills: skills });
+            sendP2P({ type: 'START_MATCH', hostSkills: skills, matchId: currentP2PMatchId, hostRating: localRating });
         }
+    } else if (battleMode === 'ADVENTURE') {
+        if (!adventureRunActive) startAdventure();
+        else resetMatch();
     } else {
         resetMatch();
     }
 }
 
 function disconnectP2P() {
-    if (dataChannel) { try { dataChannel.close(); } catch(e){} dataChannel = null; }
-    if (peerConn) { try { peerConn.close(); } catch(e){} peerConn = null; }
+    if (inviteJoinTimer) { clearTimeout(inviteJoinTimer); inviteJoinTimer = null; }
+    if (dataChannel) { try { dataChannel.close(); } catch (e) {} dataChannel = null; }
+    if (peerClient) { try { peerClient.destroy(); } catch (e) {} peerClient = null; }
     p2pRole = null;
+    targetHostId = null;
     remoteSkills = null;
     remoteKeys = {};
+    opponentRating = DEFAULT_RATING;
+    currentP2PMatchId = null;
     document.getElementById('p2p-invite-url').value = '';
-    document.getElementById('p2p-reply-url-in').value = '';
     document.getElementById('p2p-invite-url-in').value = '';
-    document.getElementById('p2p-reply-url-out').value = '';
-    try { history.replaceState(null, '', getBasePageUrl()); } catch(e){}
+    try { history.replaceState(null, '', getBasePageUrl()); } catch (e) {}
     gameState = 'IDLE';
     updateP2PStatusUI();
     updateOverlayForMode();
 }
 
-function setupDataChannel(dc) {
-    dataChannel = dc;
-    dc.onopen = () => {
+function setupDataChannel(conn) {
+    if (dataChannel && dataChannel !== conn) {
+        try { dataChannel.close(); } catch (e) {}
+    }
+    dataChannel = conn;
+    conn.on('open', () => {
         updateP2PStatusUI();
         updateOverlayForMode();
         sendP2P({ type: 'SYNC_SKILLS', skills });
+        sendP2P({ type: 'PLAYER_PROFILE', rating: localRating });
         showToast('🎉 P2Pオンライン接続が完了しました！');
-    };
-    dc.onclose = () => {
+    });
+    conn.on('close', () => {
         updateP2PStatusUI();
         gameState = 'IDLE';
         updateOverlayForMode();
         showToast('P2P接続が切断されました');
-    };
-    dc.onmessage = (e) => {
+    });
+    conn.on('error', () => showToast('P2P通信でエラーが発生しました'));
+    conn.on('data', raw => {
         try {
-            const msg = JSON.parse(e.data);
+            const msg = typeof raw === 'string' ? JSON.parse(raw) : raw;
             handleP2PMessage(msg);
         } catch (err) {}
-    };
-}
-
-function sendP2P(obj) {
-    if (dataChannel && dataChannel.readyState === 'open') {
-        dataChannel.send(JSON.stringify(obj));
+    });
+    if (conn.open) {
+        updateP2PStatusUI();
+        sendP2P({ type: 'SYNC_SKILLS', skills });
+        sendP2P({ type: 'PLAYER_PROFILE', rating: localRating });
     }
 }
 
-function waitForIceGathering(pc) {
-    return new Promise(resolve => {
-        if (pc.iceGatheringState === 'complete') {
-            resolve();
-            return;
+function sendP2P(obj) {
+    if (dataChannel && dataChannel.open) {
+        try { dataChannel.send(JSON.stringify(obj)); } catch (e) {}
+    }
+}
+
+// ホスト：招待URLを発行。ゲストへの返送用URLは不要。
+function createAndCopyInviteUrl() {
+    disconnectP2P();
+    battleMode = 'P2P';
+    p2pRole = 'HOST';
+    try { peerClient = createPeerClient(); } catch (e) { return; }
+    peerClient.on('open', id => {
+        const inviteUrl = `${getBasePageUrl()}#room=${encodeURIComponent(id)}`;
+        document.getElementById('p2p-invite-url').value = inviteUrl;
+        updateP2PStatusUI();
+        copyInputValue('p2p-invite-url', '招待URLを発行しました。相手に送ってください！');
+    });
+    peerClient.on('connection', conn => {
+        setupDataChannel(conn);
+    });
+    peerClient.on('error', err => {
+        showToast(`接続エラー：${err && err.type ? err.type : 'PeerJS'}`);
+        updateP2PStatusUI();
+    });
+    updateP2PStatusUI();
+}
+
+function extractRoomId(input) {
+    const trimmed = String(input || '').trim();
+    if (!trimmed) return null;
+    try {
+        if (trimmed.includes('://') || trimmed.includes('#') || trimmed.includes('?')) {
+            const url = new URL(trimmed, window.location.href);
+            const params = new URLSearchParams(url.hash.replace(/^#/, '') || url.search.replace(/^\?/, ''));
+            if (params.has('room')) return params.get('room');
         }
-        const timer = setTimeout(() => {
-            pc.removeEventListener('icegatheringstatechange', check);
-            resolve();
-        }, 2000);
-        function check() {
-            if (pc.iceGatheringState === 'complete') {
-                clearTimeout(timer);
-                pc.removeEventListener('icegatheringstatechange', check);
-                resolve();
-            }
-        }
-        pc.addEventListener('icegatheringstatechange', check);
+    } catch (e) {}
+    return trimmed;
+}
+
+// 貼り付け入力を検知。入力途中の接続を避けるため短くデバウンスする。
+function handleInviteUrlInput(rawUrl) {
+    if (inviteJoinTimer) clearTimeout(inviteJoinTimer);
+    const roomId = extractRoomId(rawUrl);
+    if (!roomId || roomId.length < 5) return;
+    inviteJoinTimer = setTimeout(() => connectToHost(roomId), 450);
+}
+
+function connectGuestFromInput() {
+    const roomId = extractRoomId(document.getElementById('p2p-invite-url-in').value);
+    if (!roomId) {
+        showToast('ホストの招待URLを貼り付けてください');
+        return;
+    }
+    connectToHost(roomId);
+}
+
+function connectToHost(roomId) {
+    if (p2pRole === 'GUEST' && targetHostId === roomId && (peerClient || isP2PConnected())) return;
+    if (inviteJoinTimer) { clearTimeout(inviteJoinTimer); inviteJoinTimer = null; }
+    if (dataChannel) { try { dataChannel.close(); } catch (e) {} dataChannel = null; }
+    if (peerClient) { try { peerClient.destroy(); } catch (e) {} peerClient = null; }
+    battleMode = 'P2P';
+    p2pRole = 'GUEST';
+    targetHostId = roomId;
+    remoteSkills = null;
+    opponentRating = DEFAULT_RATING;
+    document.getElementById('mode-cpu-btn').classList.remove('active');
+    document.getElementById('mode-adventure-btn').classList.remove('active');
+    document.getElementById('mode-p2p-btn').classList.add('active');
+    document.getElementById('p2p-panel').classList.add('open');
+    document.getElementById('adventure-panel').classList.remove('open');
+    updateP2PStatusUI();
+    try { peerClient = createPeerClient(); } catch (e) { return; }
+    peerClient.on('open', () => {
+        const conn = peerClient.connect(roomId, { reliable: true });
+        setupDataChannel(conn);
+        showToast('ホストへ接続しています...');
+    });
+    peerClient.on('error', err => {
+        showToast(`ホストへ接続できません：${err && err.type ? err.type : 'ネットワーク'}`);
+        updateP2PStatusUI();
     });
 }
 
@@ -1392,111 +1791,58 @@ function copyInputValue(id, successMsg) {
         showToast('URLがまだ生成されていません');
         return;
     }
+    el.focus();
     el.select();
     el.setSelectionRange(0, 99999);
-    document.execCommand('copy');
-    showToast(successMsg);
-}
-
-// ① ホスト：招待URLを作成して自動コピー
-async function createAndCopyInviteUrl() {
-    disconnectP2P();
-    p2pRole = 'HOST';
-    peerConn = new RTCPeerConnection(rtcConfig);
-    const dc = peerConn.createDataChannel('fighter-p2p', { ordered: false, maxRetransmits: 0 });
-    setupDataChannel(dc);
-
-    const urlBox = document.getElementById('p2p-invite-url');
-    urlBox.value = '招待URLを生成中...';
-    updateP2PStatusUI();
-
-    const offer = await peerConn.createOffer();
-    await peerConn.setLocalDescription(offer);
-    await waitForIceGathering(peerConn);
-
-    const token = compressSDP(peerConn.localDescription);
-    const inviteUrl = `${getBasePageUrl()}#invite=${encodeURIComponent(token)}`;
-    urlBox.value = inviteUrl;
-    copyInputValue('p2p-invite-url', '🔗 招待URLを作成＆コピーしました！LINEやDiscord等で相手に送ってください');
-}
-
-// ② ゲスト：招待URLを読み込んで参加URLを自動生成
-async function handleInviteUrlInput(rawUrl) {
-    const token = extractParamFromUrlOrCode(rawUrl, 'invite');
-    if (!token) return;
-    try {
-        const offerDesc = decompressSDP(token);
-        disconnectP2P();
-        p2pRole = 'GUEST';
-        peerConn = new RTCPeerConnection(rtcConfig);
-        peerConn.ondatachannel = (event) => {
-            setupDataChannel(event.channel);
-        };
-
-        const outBox = document.getElementById('p2p-reply-url-out');
-        outBox.value = '参加URLを生成中...';
-        updateP2PStatusUI();
-
-        await peerConn.setRemoteDescription(new RTCSessionDescription(offerDesc));
-        const answer = await peerConn.createAnswer();
-        await peerConn.setLocalDescription(answer);
-        await waitForIceGathering(peerConn);
-
-        const replyToken = compressSDP(peerConn.localDescription);
-        const replyUrl = `${getBasePageUrl()}#join=${encodeURIComponent(replyToken)}`;
-        outBox.value = replyUrl;
-        copyInputValue('p2p-reply-url-out', '📋 参加URLを生成＆コピーしました！相手にURLを返送してください');
-    } catch (e) {
-        showToast('招待URLの読み込みに失敗しました');
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch (e) {}
+    if (!copied && navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(el.value).then(() => showToast(successMsg)).catch(() => showToast('URLを選択して手動でコピーしてください'));
+    } else {
+        showToast(successMsg);
     }
 }
 
-function copyReplyUrl() {
-    copyInputValue('p2p-reply-url-out', '📋 参加URLをコピーしました！相手に送ってください');
-}
-
-// ③ ホスト：相手から返ってきた参加URLを読み込んで即接続
-async function handleReplyUrlInput(rawUrl) {
-    const token = extractParamFromUrlOrCode(rawUrl, 'join');
-    if (!token || !peerConn) return;
-    try {
-        const answerDesc = decompressSDP(token);
-        await peerConn.setRemoteDescription(new RTCSessionDescription(answerDesc));
-        showToast('相手と接続しています...');
-    } catch (e) {
-        showToast('参加URLの形式が正しくありません');
-    }
-}
-
-// ページ起動時にURLハッシュ(#invite=... / #join=...)を自動検出
 function checkInitialUrlHash() {
     const hash = window.location.hash;
     if (!hash) return;
     const params = new URLSearchParams(hash.slice(1));
-    if (params.has('invite')) {
+    if (params.has('room')) {
         switchTab('battle');
         setBattleMode('P2P');
         const fullUrl = window.location.href;
         document.getElementById('p2p-invite-url-in').value = fullUrl;
-        handleInviteUrlInput(fullUrl);
-    } else if (params.has('join')) {
-        switchTab('battle');
-        setBattleMode('P2P');
-        document.getElementById('p2p-reply-url-in').value = window.location.href;
-        showToast('参加URLを検出しました。ホストのタブの「参加URL」欄に貼り付けてください！');
+        connectToHost(params.get('room'));
     }
 }
 
 function handleP2PMessage(msg) {
+    if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'SYNC_SKILLS') {
         remoteSkills = msg.skills;
         if (p1 && p2) {
-            if (p2pRole === 'HOST') p2.skills = remoteSkills;
-            if (p2pRole === 'GUEST') p1.skills = remoteSkills;
+            if (p2pRole === 'HOST') {
+                p2.skills = remoteSkills;
+                p2.statusMultiplier = calculateFighterStatusMultiplier(remoteSkills) * (p2.gaugeStatusMultiplier || 1);
+            }
+            if (p2pRole === 'GUEST') {
+                p1.skills = remoteSkills;
+                p1.statusMultiplier = calculateFighterStatusMultiplier(remoteSkills) * (p1.gaugeStatusMultiplier || 1);
+            }
         }
         showToast('相手のカスタムスキルを受信しました！');
+    } else if (msg.type === 'PLAYER_PROFILE') {
+        const r = Number(msg.rating);
+        if (Number.isFinite(r) && r >= 100 && r <= 100000) {
+            opponentRating = Math.round(r);
+            updateRatingUI();
+        }
     } else if (msg.type === 'START_MATCH' && p2pRole === 'GUEST') {
         remoteSkills = msg.hostSkills;
+        currentP2PMatchId = msg.matchId || `${Date.now()}`;
+        p2pMatchLocalRating = localRating;
+        p2pMatchOpponentRating = Number.isFinite(Number(msg.hostRating)) ? Math.round(Number(msg.hostRating)) : opponentRating;
+        opponentRating = p2pMatchOpponentRating;
         resetMatch();
     } else if (msg.type === 'GUEST_INPUT' && p2pRole === 'HOST') {
         remoteKeys = msg.keys || {};
@@ -1641,7 +1987,7 @@ document.querySelectorAll('.t-btn').forEach(btn => {
 });
 
 class Fighter {
-    constructor(x, color, controlType, skillSet) {
+    constructor(x, color, controlType, skillSet, options = {}) {
         this.x = x;
         this.y = GROUND_Y - 90;
         this.w = 46;
@@ -1652,10 +1998,14 @@ class Fighter {
         this.controlType = controlType; // 'LOCAL' | 'REMOTE' | 'CPU'
         this.skills = skillSet;
 
-        this.maxHp = 1000;
-        this.hp = 1000;
+        this.maxHp = Number(options.maxHp) || 1000;
+        this.hp = this.maxHp;
+        this.damageMultiplier = Number(options.damageMultiplier) || 1;
+        this.gaugeStatusMultiplier = Number(options.gaugeStatusMultiplier) || 1;
+        this.statusMultiplier = calculateFighterStatusMultiplier(skillSet) * this.gaugeStatusMultiplier;
         this.energy = 100;
         this.ultGauge = 0;
+        this.lastGaugeGain = 0;
         this.facing = x < 450 ? 1 : -1;
 
         this.isBlocking = false;
@@ -2018,7 +2368,7 @@ function triggerShake(val) {
 function applyHit(attacker, defender, sk, isUlt = false) {
     if (defender.invincible > 0) return;
 
-    let dmg = sk.power;
+    let dmg = Math.max(1, Math.round(sk.power * (attacker.damageMultiplier || 1)));
     let blocked = false;
 
     if (defender.isBlocking) {
@@ -2033,7 +2383,10 @@ function applyHit(attacker, defender, sk, isUlt = false) {
         if (sk.type === 'uppercut') defender.vy = -12;
 
         if (!isUlt) {
-            const gain = Math.min(45, Math.max(15, Math.round(dmg * 0.22)));
+            // 実際に装備中の必殺技(U)の性能から算出。J/K/Lどの通常技でも同じ増加量。
+            const ultimateSkill = attacker.skills?.[3] || skills[3];
+            const gain = calculateSkillGaugeGain(ultimateSkill, attacker.gaugeStatusMultiplier || 1);
+            attacker.lastGaugeGain = gain;
             const prevGauge = attacker.ultGauge;
             attacker.ultGauge = Math.min(100, attacker.ultGauge + gain);
             if (prevGauge < 100 && attacker.ultGauge >= 100) {
@@ -2142,6 +2495,115 @@ function applyStateSnapshot(state) {
 // 8. メインゲームループ & HUD描画
 // ==========================================
 let p1, p2;
+let adventureWins = 0;
+let adventureBest = 0;
+let adventureRunActive = false;
+let adventureRoundResolved = false;
+
+try { adventureBest = Math.max(0, Number(localStorage.getItem('customSkillFighter.adventureBest') || 0)); } catch (e) {}
+
+function updateAdventureUI() {
+    const streak = document.getElementById('adventure-streak');
+    const level = document.getElementById('adventure-enemy-level');
+    const best = document.getElementById('adventure-best');
+    if (streak) streak.textContent = String(adventureWins);
+    if (level) level.textContent = `Lv.${adventureWins + 1}`;
+    if (best) best.textContent = `${adventureBest}連勝`;
+    if (battleMode === 'ADVENTURE') updateP2PStatusUI();
+}
+
+function startAdventure() {
+    adventureWins = 0;
+    adventureRunActive = true;
+    adventureRoundResolved = false;
+    updateAdventureUI();
+    setBattleMode('ADVENTURE');
+    resetMatch();
+}
+
+function resolveAdventureResult(won) {
+    if (battleMode !== 'ADVENTURE' || adventureRoundResolved) return;
+    adventureRoundResolved = true;
+    if (won) {
+        adventureWins++;
+        adventureBest = Math.max(adventureBest, adventureWins);
+        try { localStorage.setItem('customSkillFighter.adventureBest', String(adventureBest)); } catch (e) {}
+    } else {
+        adventureRunActive = false;
+    }
+    updateAdventureUI();
+}
+
+function calculateSkillStatusMultiplier(sk) {
+    const safe = {
+        power: Math.max(1, Number(sk?.power) || 100),
+        speed: Math.max(1, Number(sk?.speed) || 12),
+        size: Math.max(1, Number(sk?.size) || 40),
+        startup: Math.max(1, Number(sk?.startup) || 12)
+    };
+    const rawScore = (safe.power / 100) * 0.40 +
+        (safe.speed / 12) * 0.15 +
+        (safe.size / 40) * 0.15 +
+        (12 / safe.startup) * 0.30;
+    return Math.max(0.4, Math.min(3.5, rawScore));
+}
+
+function calculateGaugeGainFromMultiplier(multiplier) {
+    const safeMultiplier = Math.max(0.4, Number(multiplier) || 1);
+    // 必殺技が高性能になるほど、必要な通常技ヒット数が増える。
+    return Math.max(4, Math.min(40, 30 / (safeMultiplier * safeMultiplier)));
+}
+
+function calculateSkillGaugeGain(ultimateSkill, resistance = 1) {
+    // 引数は必殺技(U)。通常技の性能はゲージ量の計算に使用しない。
+    const ultimateMultiplier = calculateSkillStatusMultiplier(ultimateSkill);
+    const opponentResistance = Math.max(1, Number(resistance) || 1);
+    return calculateGaugeGainFromMultiplier(ultimateMultiplier * opponentResistance);
+}
+
+function getGaugeRateData(skillSet) {
+    const fallbackUltimate = { power: 280, speed: 14, size: 65, startup: 18 };
+    const u = Array.isArray(skillSet) && skillSet[3] ? skillSet[3] : fallbackUltimate;
+    const ultimate = {
+        power: Math.max(1, Number(u.power) || 280),
+        speed: Math.max(1, Number(u.speed) || 14),
+        size: Math.max(1, Number(u.size) || 65),
+        startup: Math.max(1, Number(u.startup) || 18)
+    };
+    const multiplier = calculateSkillStatusMultiplier(ultimate);
+    const gainPerHit = calculateSkillGaugeGain(ultimate);
+    // J/K/Lはどれも同じU技由来の増加量を得る。
+    const perSkill = [0, 1, 2].map(() => ({
+        multiplier,
+        gainPerHit,
+        hitsToFull: Math.ceil(100 / gainPerHit)
+    }));
+    return {
+        multiplier,
+        gainPerHit,
+        hitsToFull: Math.ceil(100 / gainPerHit),
+        ultimate,
+        perSkill
+    };
+}
+function calculateFighterStatusMultiplier(skillSet) {
+    const ultimate = Array.isArray(skillSet) ? skillSet[3] : null;
+    return calculateSkillStatusMultiplier(ultimate || { power: 280, speed: 14, size: 65, startup: 18 });
+}
+
+function createCpuSkillSet(level = 1) {
+    const normalKeys = Object.keys(normalPresets);
+    const ultKeys = Object.keys(ultimatePresets);
+    const scale = 1 + Math.min(1.5, (level - 1) * 0.045);
+    const cpuSkills = [
+        { ...normalPresets[normalKeys[Math.floor(Math.random() * normalKeys.length)]] },
+        { ...normalPresets[normalKeys[Math.floor(Math.random() * normalKeys.length)]] },
+        { ...normalPresets[normalKeys[Math.floor(Math.random() * normalKeys.length)]] },
+        { ...ultimatePresets[ultKeys[Math.floor(Math.random() * ultKeys.length)]] }
+    ];
+    cpuSkills.forEach(sk => { sk.power = Math.min(500, Math.round(sk.power * scale)); });
+    return cpuSkills;
+}
 
 function resetMatch() {
     if (battleMode === 'P2P') {
@@ -2154,16 +2616,16 @@ function resetMatch() {
             p2 = new Fighter(670, '#ef4444', 'LOCAL', skills);
         }
     } else {
-        const normKeys = Object.keys(normalPresets);
-        const ultKeys = Object.keys(ultimatePresets);
-        const cpuSkills = [
-            { ...normalPresets[normKeys[Math.floor(Math.random() * normKeys.length)]] },
-            { ...normalPresets[normKeys[Math.floor(Math.random() * normKeys.length)]] },
-            { ...normalPresets[normKeys[Math.floor(Math.random() * normKeys.length)]] },
-            { ...ultimatePresets[ultKeys[Math.floor(Math.random() * ultKeys.length)]] }
-        ];
+        const level = battleMode === 'ADVENTURE' ? adventureWins + 1 : 1;
+        const cpuSkills = createCpuSkillSet(battleMode === 'ADVENTURE' ? level : 1);
+        const enemyOptions = battleMode === 'ADVENTURE' ? {
+            maxHp: Math.round(1000 * (1 + (level - 1) * 0.16)),
+            damageMultiplier: 1 + (level - 1) * 0.085,
+            gaugeStatusMultiplier: 1 + (level - 1) * 0.14
+        } : {};
         p1 = new Fighter(180, '#3b82f6', 'LOCAL', skills);
-        p2 = new Fighter(670, '#ef4444', 'CPU', cpuSkills);
+        p2 = new Fighter(670, '#ef4444', 'CPU', cpuSkills, enemyOptions);
+        if (battleMode === 'ADVENTURE') adventureRoundResolved = false;
     }
 
     projectiles = [];
@@ -2182,8 +2644,20 @@ function showGameOverOverlay() {
     const iAmP2 = (battleMode === 'P2P' && p2pRole === 'GUEST');
     const won = iAmP2 ? (p2.hp > 0) : (p1.hp > 0);
 
+    if (battleMode === 'P2P') finalizeP2PRating(won);
+    if (battleMode === 'ADVENTURE') resolveAdventureResult(won);
+
     title.textContent = won ? "YOU WIN! 🎉" : "YOU LOSE... 💀";
-    if (battleMode === 'P2P') {
+    if (battleMode === 'ADVENTURE') {
+        if (won) {
+            sub.textContent = `${adventureWins}連勝達成！次はLv.${adventureWins + 1}のさらに強いCPUが登場します。`;
+            btn.textContent = 'NEXT BATTLE (次の敵へ)';
+        } else {
+            sub.textContent = `挑戦終了！今回の連勝数：${adventureWins}。最高記録：${adventureBest}連勝。もう一度最初から挑戦できます。`;
+            btn.textContent = 'RETRY (最初から挑戦)';
+        }
+        btn.style.display = 'inline-block';
+    } else if (battleMode === 'P2P') {
         sub.textContent = p2pRole === 'HOST' ? "もう一度対戦する場合は下のボタンを押してください！" : "ホストが再戦を開始するのを待っています...";
         btn.textContent = "REMATCH! (再戦する)";
         btn.style.display = p2pRole === 'HOST' ? 'inline-block' : 'none';
@@ -2249,6 +2723,9 @@ function drawHUD() {
     ctx.font = 'bold 11px sans-serif';
     ctx.fillStyle = p1.ultGauge >= 100 ? '#fbbf24' : '#94a3b8';
     ctx.fillText(`必殺ゲージ: ${Math.floor(p1.ultGauge)}%${(!isGuest && p1.ultGauge >= 100) ? ' [Uで発動!]' : ''}`, 215, 73);
+    ctx.font = '10px sans-serif';
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillText(`直近ヒット加算 +${(p1.lastGaugeGain || 0).toFixed(1)}%`, 215, 86);
 
     ctx.textAlign = 'right';
     ctx.font = 'bold 14px sans-serif';
@@ -2258,6 +2735,9 @@ function drawHUD() {
     ctx.font = 'bold 11px sans-serif';
     ctx.fillStyle = p2.ultGauge >= 100 ? '#fbbf24' : '#94a3b8';
     ctx.fillText(`必殺ゲージ: ${Math.floor(p2.ultGauge)}%${(isGuest && p2.ultGauge >= 100) ? ' [Uで発動!]' : ''}`, STAGE_WIDTH - 30, 73);
+    ctx.font = '10px sans-serif';
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillText(`直近ヒット加算 +${(p2.lastGaugeGain || 0).toFixed(1)}%`, STAGE_WIDTH - 30, 86);
     ctx.textAlign = 'left';
 }
 
@@ -2334,7 +2814,8 @@ function gameLoop() {
             }
 
             if (battleMode === 'P2P' && p2pRole === 'HOST') {
-                sendStateSnapshot();
+                hostSyncFrameCounter++;
+                if (hostSyncFrameCounter % 2 === 0) sendStateSnapshot();
             }
         }
     }
@@ -2392,6 +2873,10 @@ function gameLoop() {
 // 初期化
 selectSlot(0);
 renderPreview();
+renderSavedSkillLoadouts();
+updateGaugeRateDisplay();
+updateRatingUI();
+updateAdventureUI();
 checkInitialUrlHash();
 gameLoop();
 </script>
