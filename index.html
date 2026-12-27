@@ -957,7 +957,7 @@
             <div>
                 <span class="key-cap">A / D</span> 移動 &nbsp;
                 <span class="key-cap">W</span> ジャンプ &nbsp;
-                <span class="key-cap">S</span> ガード
+                <span class="key-cap">S</span> ガード（耐久が0で3秒間行動不能）
             </div>
             <div class="skill-legend" id="battle-skill-legend"></div>
         </div>
@@ -1948,7 +1948,7 @@ function updateSkillButtonStates() {
     const me = getLocalFighter();
     skills.forEach((sk, i) => {
         let canUse = false;
-        if (gameState === 'PLAYING' && me && me.hitstun <= 0 && !me.activeSkill) {
+        if (gameState === 'PLAYING' && me && me.hitstun <= 0 && me.shieldBreakTimer <= 0 && !me.activeSkill) {
             if (i === 3) {
                 canUse = me.ultGauge >= 100;
             } else {
@@ -2049,6 +2049,11 @@ class Fighter {
         this.facing = x < 450 ? 1 : -1;
 
         this.isBlocking = false;
+        // スマブラ風シールド耐久値。ガード中と攻撃を受け止めた時に減少する。
+        this.shield = 100;
+        this.shieldRegenDelay = 0;
+        this.shieldBreakTimer = 0;
+        this.mustReleaseGuard = false;
         this.hitstun = 0;
         this.invincible = 0;
         this.slowTimer = 0;
@@ -2059,13 +2064,59 @@ class Fighter {
         this.hasHitThisMove = false;
     }
 
+    startShieldBreak() {
+        if (this.shieldBreakTimer > 0) return;
+        this.shield = 0;
+        this.shieldBreakTimer = 180; // 60fps基準で3秒間行動不能
+        this.shieldRegenDelay = 60;
+        this.mustReleaseGuard = true;
+        this.isBlocking = false;
+        this.activeSkill = null;
+        this.activeSkillIndex = -1;
+        this.skillTimer = 0;
+        this.hasHitThisMove = false;
+        this.hitstun = 0;
+        this.vx = 0;
+        this.vy = -7;
+        addFloatingText(this.x + this.w / 2, this.y - 20, 'SHIELD BREAK!!', '#fb7185');
+        triggerShake(16);
+    }
+
+    updateShieldMeter() {
+        if (this.shieldBreakTimer > 0) return;
+        if (this.isBlocking) {
+            // 押しっぱなしでも徐々にシールドが縮む（約15秒で空）。
+            this.shield = Math.max(0, this.shield - 0.11);
+            this.shieldRegenDelay = 45;
+            if (this.shield <= 0) this.startShieldBreak();
+        } else if (this.shieldRegenDelay > 0) {
+            this.shieldRegenDelay--;
+        } else {
+            // ガードを解除して少し待つとゆっくり回復。
+            this.shield = Math.min(100, this.shield + 0.10);
+        }
+    }
+
     update(opponent) {
+        if (this.shieldBreakTimer > 0) {
+            this.shieldBreakTimer--;
+            this.isBlocking = false;
+            this.vx *= 0.82;
+            if (this.shieldBreakTimer === 0) {
+                this.shieldRegenDelay = Math.max(this.shieldRegenDelay, 60);
+                addFloatingText(this.x + this.w / 2, this.y - 20, 'RECOVER!', '#fbbf24');
+            }
+            this.applyPhysics();
+            return; // シールドブレイク中は移動・ジャンプ・攻撃・ガード不可
+        }
+
         if (this.energy < 100) this.energy = Math.min(100, this.energy + 0.18);
         if (this.invincible > 0) this.invincible--;
         if (this.slowTimer > 0) this.slowTimer--;
 
         if (this.hitstun > 0) {
             this.isBlocking = false;
+            this.updateShieldMeter();
             this.hitstun--;
             this.applyPhysics();
             return;
@@ -2085,7 +2136,8 @@ class Fighter {
 
         if (this.controlType === 'LOCAL' || this.controlType === 'REMOTE') {
             const inputSrc = this.controlType === 'LOCAL' ? keys : remoteKeys;
-            this.isBlocking = !!inputSrc['s'] && (this.y + this.h >= GROUND_Y);
+            if (!inputSrc['s']) this.mustReleaseGuard = false;
+            this.isBlocking = !!inputSrc['s'] && !this.mustReleaseGuard && this.shield > 0 && (this.y + this.h >= GROUND_Y);
             if (!this.isBlocking) {
                 if (inputSrc['a']) this.vx = -moveSpeed;
                 else if (inputSrc['d']) this.vx = moveSpeed;
@@ -2101,6 +2153,11 @@ class Fighter {
             this.updateAI(opponent, moveSpeed);
         }
 
+        this.updateShieldMeter();
+        if (this.shieldBreakTimer > 0) {
+            this.applyPhysics();
+            return;
+        }
         this.applyPhysics();
     }
 
@@ -2138,7 +2195,7 @@ class Fighter {
     }
 
     useSkill(index) {
-        if (this.hitstun > 0 || this.activeSkill) return;
+        if (this.hitstun > 0 || this.activeSkill || this.shieldBreakTimer > 0) return;
         const sk = this.skills[index];
         const isUlt = (index === 3);
 
@@ -2369,9 +2426,20 @@ class Fighter {
         ctx.fillRect(eyeX, this.y + 14, 12, 8);
 
         if (this.isBlocking) {
-            ctx.strokeStyle = '#38bdf8';
-            ctx.lineWidth = 4;
-            ctx.strokeRect(this.x - 6, this.y - 6, this.w + 12, this.h + 12);
+            const shieldRatio = Math.max(0, Math.min(1, this.shield / 100));
+            ctx.strokeStyle = this.shield <= 25 ? '#fb7185' : '#38bdf8';
+            ctx.lineWidth = 2 + shieldRatio * 3;
+            ctx.globalAlpha *= 0.35 + shieldRatio * 0.55;
+            ctx.beginPath();
+            ctx.ellipse(this.x + this.w / 2, this.y + this.h / 2, 29 + shieldRatio * 15, 48 + shieldRatio * 8, 0, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+        if (this.shieldBreakTimer > 0) {
+            ctx.fillStyle = '#fb7185';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`BREAK ${Math.ceil(this.shieldBreakTimer / 60)}s`, this.x + this.w / 2, this.y - 10);
+            ctx.textAlign = 'left';
         }
 
         if (this.activeSkill) {
@@ -2409,15 +2477,23 @@ function triggerShake(val) {
 function applyHit(attacker, defender, sk, isUlt = false) {
     if (defender.invincible > 0) return;
 
-    let dmg = Math.max(1, Math.round(sk.power * (attacker.damageMultiplier || 1)));
+    const rawDamage = Math.max(1, Math.round(sk.power * (attacker.damageMultiplier || 1)));
+    let dmg = rawDamage;
     let blocked = false;
 
-    if (defender.isBlocking) {
-        // ガードは無敵ではない。通常ダメージの40%を受ける（60%軽減）。
-        dmg = Math.max(1, Math.round(dmg * 0.4));
+    if (defender.isBlocking && defender.shield > 0 && defender.shieldBreakTimer <= 0) {
+        // シールド中もHPダメージは受ける。シールド耐久は攻撃の強さに応じて削れる。
+        dmg = Math.max(1, Math.round(rawDamage * 0.4));
         defender.hp = Math.max(0, defender.hp - dmg);
         blocked = true;
         defender.vx = attacker.facing * 6;
+
+        const shieldDamage = Math.min(45, 10 + rawDamage * 0.14 + (isUlt ? 12 : 0));
+        defender.shield = Math.max(0, defender.shield - shieldDamage);
+        defender.shieldRegenDelay = Math.max(defender.shieldRegenDelay, 75);
+        if (defender.shield <= 0) {
+            defender.startShieldBreak();
+        }
 
         // ガード成功時、ガード側にも必殺ゲージを付与する。
         // 増加量はガード側の必殺技(U)ステータスを基準に、通常ヒット時の75%。
@@ -2426,7 +2502,7 @@ function applyHit(attacker, defender, sk, isUlt = false) {
         const previousGuardGauge = defender.ultGauge;
         defender.lastGaugeGain = guardGain;
         defender.ultGauge = Math.min(100, defender.ultGauge + guardGain);
-        addFloatingText(defender.x, defender.y - 10, `GUARD (-${dmg}) +${guardGain.toFixed(1)}%`, "#38bdf8");
+        addFloatingText(defender.x, defender.y - 10, `GUARD (-${dmg}) SHIELD -${shieldDamage.toFixed(0)} +${guardGain.toFixed(1)}%`, defender.shield <= 25 ? "#fb7185" : "#38bdf8");
         if (previousGuardGauge < 100 && defender.ultGauge >= 100) {
             addFloatingText(defender.x, defender.y - 35, "必殺ゲージ MAX!!", "#fbbf24");
         }
@@ -2502,6 +2578,8 @@ function serializeFighter(f) {
     return {
         x: f.x, y: f.y, vx: f.vx, vy: f.vy,
         hp: f.hp, energy: f.energy, ultGauge: f.ultGauge, lastGaugeGain: f.lastGaugeGain,
+        shield: f.shield, shieldRegenDelay: f.shieldRegenDelay,
+        shieldBreakTimer: f.shieldBreakTimer, mustReleaseGuard: f.mustReleaseGuard,
         facing: f.facing, isBlocking: f.isBlocking,
         hitstun: f.hitstun, invincible: f.invincible, slowTimer: f.slowTimer,
         activeSkill: f.activeSkill, activeSkillIndex: f.activeSkillIndex,
@@ -2784,6 +2862,17 @@ function drawHUD() {
     ctx.fillStyle = '#fbbf24';
     ctx.fillText(`直近ゲージ増加 +${(p1.lastGaugeGain || 0).toFixed(1)}%`, 215, 86);
 
+    // 1Pシールド耐久バー
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(30, 99, 175, 7);
+    ctx.fillStyle = p1.shield <= 25 ? '#fb7185' : '#38bdf8';
+    ctx.fillRect(30, 99, 175 * (p1.shield / 100), 7);
+    ctx.strokeStyle = '#64748b';
+    ctx.strokeRect(30, 99, 175, 7);
+    ctx.font = '10px sans-serif';
+    ctx.fillStyle = p1.shieldBreakTimer > 0 ? '#fb7185' : '#bae6fd';
+    ctx.fillText(p1.shieldBreakTimer > 0 ? `シールドブレイク ${ (p1.shieldBreakTimer / 60).toFixed(1) }秒` : `シールド ${Math.ceil(p1.shield)}%`, 30, 119);
+
     ctx.textAlign = 'right';
     ctx.font = 'bold 14px sans-serif';
     ctx.fillStyle = '#fff';
@@ -2795,6 +2884,18 @@ function drawHUD() {
     ctx.font = '10px sans-serif';
     ctx.fillStyle = '#fbbf24';
     ctx.fillText(`直近ゲージ増加 +${(p2.lastGaugeGain || 0).toFixed(1)}%`, STAGE_WIDTH - 30, 86);
+
+    // 2Pシールド耐久バー
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(STAGE_WIDTH - 205, 99, 175, 7);
+    ctx.fillStyle = p2.shield <= 25 ? '#fb7185' : '#38bdf8';
+    const p2ShieldW = 175 * (p2.shield / 100);
+    ctx.fillRect(STAGE_WIDTH - 30 - p2ShieldW, 99, p2ShieldW, 7);
+    ctx.strokeStyle = '#64748b';
+    ctx.strokeRect(STAGE_WIDTH - 205, 99, 175, 7);
+    ctx.font = '10px sans-serif';
+    ctx.fillStyle = p2.shieldBreakTimer > 0 ? '#fb7185' : '#bae6fd';
+    ctx.fillText(p2.shieldBreakTimer > 0 ? `シールドブレイク ${(p2.shieldBreakTimer / 60).toFixed(1)}秒` : `シールド ${Math.ceil(p2.shield)}%`, STAGE_WIDTH - 30, 119);
     ctx.textAlign = 'left';
 }
 
