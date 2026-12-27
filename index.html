@@ -849,7 +849,7 @@
                 </div>
             </div>
             <div style="display:flex; justify-content:space-between; gap:8px; font-size:.78rem;">
-                <span style="color:var(--text-muted);">通常技を1回ヒットさせた場合（U技の性能で決定）</span>
+                <span style="color:var(--text-muted);">通常技ヒット時／ガード成功時（U技の性能で決定）</span>
                 <strong id="gauge-fill-caption" style="color:#fbbf24;">+30.0 / 100%</strong>
             </div>
             <div class="gauge-rate-track"><div class="gauge-rate-fill" id="gauge-rate-fill"></div></div>
@@ -859,12 +859,12 @@
                 <div>必殺技の判定サイズ<strong id="gauge-avg-size">—</strong></div>
                 <div>必殺技の発生<strong id="gauge-avg-startup">—</strong></div>
             </div>
-            <div class="gauge-skill-rates" aria-label="通常技ヒット時の必殺ゲージ増加量。増加量は必殺技Uの性能で決まります">
+            <div class="gauge-skill-rates" aria-label="通常技ヒット時とガード成功時の必殺ゲージ増加量。増加量は必殺技Uの性能で決まります">
                 <div class="gauge-skill-rate"><small id="gauge-skill-name-0">J / 弱</small><strong id="gauge-skill-gain-0">+—%</strong><span id="gauge-skill-hits-0">U技の性能を反映</span></div>
                 <div class="gauge-skill-rate"><small id="gauge-skill-name-1">K / 中</small><strong id="gauge-skill-gain-1">+—%</strong><span id="gauge-skill-hits-1">U技の性能を反映</span></div>
                 <div class="gauge-skill-rate"><small id="gauge-skill-name-2">L / 強</small><strong id="gauge-skill-gain-2">+—%</strong><span id="gauge-skill-hits-2">U技の性能を反映</span></div>
             </div>
-            <p class="gauge-formula">ゲージ増加量は、装備中の必殺技（U）のステータスだけを参照します。通常技J/K/Lのどれを当てても、同じ増加量です。必殺技のステータス倍率 ＝ 威力/100×40% ＋ 速度/12×15% ＋ 判定サイズ/40×15% ＋ (12/発生F)×30%。<br>通常技1ヒットのゲージ増加量 ＝ 30 ÷ (必殺技ステータス倍率×CPU耐性)²（最低4.0%、最大40.0%）。必殺技Uの威力・速度・判定サイズを上げる、または発生Fを短くすると、ゲージが溜まりにくくなります。通常技がガードされた場合と必殺技のヒットでは増加しません。</p>
+            <p class="gauge-formula">ゲージ増加量は、装備中の必殺技（U）のステータスだけを参照します。通常技J/K/Lをヒットさせた場合は同じ量が増加します。必殺技のステータス倍率 ＝ 威力/100×40% ＋ 速度/12×15% ＋ 判定サイズ/40×15% ＋ (12/発生F)×30%。<br>通常技ヒット時のゲージ増加量 ＝ 30 ÷ (必殺技ステータス倍率×CPU耐性)²（最低4.0%、最大40.0%）。ガード成功時は、ガード側が通常技ヒット時増加量の75%を獲得します（相手の必殺技をガードした場合も対象）。ガード時のダメージは通常ダメージの40%です。必殺技Uの性能が高いほど、攻撃・ガードのどちらでもゲージが溜まりにくくなります。</p>
         </div>
 
         <!-- 複数の技セットをブラウザ内に保存 -->
@@ -1241,7 +1241,7 @@ function updateGaugeRateDisplay() {
     setText('gauge-status-multiplier', `${data.multiplier.toFixed(2)}×`);
     setText('gauge-gain-per-hit', `+${data.gainPerHit.toFixed(2)}%`);
     setText('gauge-hits-needed', `${data.hitsToFull}回`);
-    setText('gauge-fill-caption', `通常技1ヒットで +${data.gainPerHit.toFixed(2)} / 100%`);
+    setText('gauge-fill-caption', `通常技ヒット +${data.gainPerHit.toFixed(2)}% ／ ガード成功 +${data.guardGainPerBlock.toFixed(2)}%`);
     setText('gauge-avg-power', String(data.ultimate.power));
     setText('gauge-avg-speed', String(data.ultimate.speed));
     setText('gauge-avg-size', String(data.ultimate.size));
@@ -2413,12 +2413,23 @@ function applyHit(attacker, defender, sk, isUlt = false) {
     let blocked = false;
 
     if (defender.isBlocking) {
-        // ガードは無敵ではなく、ダメージを80%軽減する。削りダメージは必ずHPに反映。
-        dmg = Math.max(1, Math.round(dmg * 0.2));
+        // ガードは無敵ではない。通常ダメージの40%を受ける（60%軽減）。
+        dmg = Math.max(1, Math.round(dmg * 0.4));
         defender.hp = Math.max(0, defender.hp - dmg);
         blocked = true;
         defender.vx = attacker.facing * 6;
-        addFloatingText(defender.x, defender.y - 10, `GUARD (-${dmg})`, "#38bdf8");
+
+        // ガード成功時、ガード側にも必殺ゲージを付与する。
+        // 増加量はガード側の必殺技(U)ステータスを基準に、通常ヒット時の75%。
+        const guardUltimate = defender.skills?.[3] || skills[3];
+        const guardGain = calculateSkillGaugeGain(guardUltimate, defender.gaugeStatusMultiplier || 1) * 0.75;
+        const previousGuardGauge = defender.ultGauge;
+        defender.lastGaugeGain = guardGain;
+        defender.ultGauge = Math.min(100, defender.ultGauge + guardGain);
+        addFloatingText(defender.x, defender.y - 10, `GUARD (-${dmg}) +${guardGain.toFixed(1)}%`, "#38bdf8");
+        if (previousGuardGauge < 100 && defender.ultGauge >= 100) {
+            addFloatingText(defender.x, defender.y - 35, "必殺ゲージ MAX!!", "#fbbf24");
+        }
     } else {
         defender.hp = Math.max(0, defender.hp - dmg);
         defender.hitstun = sk.element === 'thunder' ? 24 : 15;
@@ -2490,7 +2501,7 @@ function rectIntersect(r1, r2) {
 function serializeFighter(f) {
     return {
         x: f.x, y: f.y, vx: f.vx, vy: f.vy,
-        hp: f.hp, energy: f.energy, ultGauge: f.ultGauge,
+        hp: f.hp, energy: f.energy, ultGauge: f.ultGauge, lastGaugeGain: f.lastGaugeGain,
         facing: f.facing, isBlocking: f.isBlocking,
         hitstun: f.hitstun, invincible: f.invincible, slowTimer: f.slowTimer,
         activeSkill: f.activeSkill, activeSkillIndex: f.activeSkillIndex,
@@ -2621,9 +2632,12 @@ function getGaugeRateData(skillSet) {
         gainPerHit,
         hitsToFull: Math.ceil(100 / gainPerHit)
     }));
+    const guardGainPerBlock = gainPerHit * 0.75;
     return {
         multiplier,
         gainPerHit,
+        guardGainPerBlock,
+        guardBlocksToFull: Math.ceil(100 / guardGainPerBlock),
         hitsToFull: Math.ceil(100 / gainPerHit),
         ultimate,
         perSkill
@@ -2768,7 +2782,7 @@ function drawHUD() {
     ctx.fillText(`必殺ゲージ: ${Math.floor(p1.ultGauge)}%${(!isGuest && p1.ultGauge >= 100) ? ' [Uで発動!]' : ''}`, 215, 73);
     ctx.font = '10px sans-serif';
     ctx.fillStyle = '#fbbf24';
-    ctx.fillText(`直近ヒット加算 +${(p1.lastGaugeGain || 0).toFixed(1)}%`, 215, 86);
+    ctx.fillText(`直近ゲージ増加 +${(p1.lastGaugeGain || 0).toFixed(1)}%`, 215, 86);
 
     ctx.textAlign = 'right';
     ctx.font = 'bold 14px sans-serif';
@@ -2780,7 +2794,7 @@ function drawHUD() {
     ctx.fillText(`必殺ゲージ: ${Math.floor(p2.ultGauge)}%${(isGuest && p2.ultGauge >= 100) ? ' [Uで発動!]' : ''}`, STAGE_WIDTH - 30, 73);
     ctx.font = '10px sans-serif';
     ctx.fillStyle = '#fbbf24';
-    ctx.fillText(`直近ヒット加算 +${(p2.lastGaugeGain || 0).toFixed(1)}%`, STAGE_WIDTH - 30, 86);
+    ctx.fillText(`直近ゲージ増加 +${(p2.lastGaugeGain || 0).toFixed(1)}%`, STAGE_WIDTH - 30, 86);
     ctx.textAlign = 'left';
 }
 
